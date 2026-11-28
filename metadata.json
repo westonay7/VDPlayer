@@ -1,0 +1,6 @@
+{
+  "name": "VD Player",
+  "description": "Premium Video Player with local media scanning, 5-band audio equalizer, encrypted Private Vault, HLS streaming, subtitle sync, Picture-in-Picture, and floating playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

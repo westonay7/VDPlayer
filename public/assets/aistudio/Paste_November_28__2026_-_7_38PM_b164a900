@@ -1,0 +1,1919 @@
+# MASTER DEVELOPMENT PROMPT: VD PLAYER – PREMIUM VIDEO PLAYER APP
+
+## 1. PROJECT OVERVIEW
+
+Act as a senior Android application developer, software architect, UI/UX designer, media playback engineer and security engineer.
+
+Your task is to design, develop and implement a complete, production-quality Android application named:
+
+**VD Player – Premium Video Player App**
+
+The application must deliver a premium video playback experience comparable to XPlayer – Video Player, with comprehensive local video management, advanced playback controls, subtitle support, private video protection, audio customization, online streaming, Chromecast, floating playback, playlists, file management and premium features.
+
+This must be a real, fully functional Android application, not simply a visual prototype or a collection of nonfunctional screens.
+
+Every screen, button, menu, navigation item, switch, player control and feature must have its intended functionality implemented.
+
+### Main product objectives
+
+1. Play videos stored on Android devices.
+2. Support multiple popular video formats and codecs.
+3. Automatically scan and organize local video files.
+4. Provide advanced playback controls.
+5. Support embedded and external subtitles.
+6. Protect private videos with secure authentication.
+7. Provide audio enhancement and equalizer functionality.
+8. Support Chromecast and compatible television devices.
+9. Support floating video and Picture-in-Picture playback.
+10. Stream supported online video sources.
+11. Provide a comprehensive file manager.
+12. Allow users to create playlists and manage favorites.
+13. Provide advanced customization and accessibility.
+14. Offer optional premium subscriptions and advertisements.
+15. Maintain strong privacy, security and performance.
+
+Do not copy XPlayer's branding, proprietary assets or exact interface. Create an original VD Player identity while delivering comparable functionality.
+
+---
+
+# 2. TECHNOLOGY AND APPLICATION ARCHITECTURE
+
+Build the application using a native Android architecture.
+
+### Recommended technology stack
+
+- Programming language: Kotlin.
+- UI framework: Jetpack Compose.
+- Video playback: AndroidX Media3 ExoPlayer.
+- Media session: Media3 MediaSession.
+- Local database: Room Database.
+- Preferences: DataStore.
+- Dependency injection: Hilt.
+- Image loading: Coil.
+- Background operations: WorkManager where appropriate.
+- Secure storage: Android Keystore.
+- Biometric authentication: AndroidX Biometric.
+- Network communication: Retrofit and OkHttp.
+- Chromecast: Google Cast SDK.
+- Authentication: Firebase Authentication, optional.
+- Cloud backup: Firebase or another secure cloud service, optional.
+- Crash reporting: Firebase Crashlytics, optional.
+- Advertising: Google AdMob.
+- Subscription management: Google Play Billing Library.
+
+Use a modular architecture with clear separation between UI, business logic, data storage and media playback.
+
+Suggested modules:
+
+- app
+- core
+- core-ui
+- core-database
+- core-security
+- core-media
+- feature-onboarding
+- feature-home
+- feature-library
+- feature-player
+- feature-subtitles
+- feature-audio
+- feature-private-folder
+- feature-playlists
+- feature-streaming
+- feature-casting
+- feature-file-manager
+- feature-history
+- feature-settings
+- feature-account
+- feature-premium
+
+The application must be maintainable, scalable and easy to extend.
+
+Use modern Android permission handling and scoped storage. Do not depend on unrestricted storage access when Android's supported media permissions or Storage Access Framework can accomplish the task.
+
+---
+
+# 3. APP LAUNCH AND ONBOARDING
+
+Create a complete first-time launch experience.
+
+### A. Splash screen
+
+Display:
+- VD Player logo.
+- VD Player application name.
+- Premium Video Player subtitle.
+- Smooth loading animation.
+- Brand-colored background.
+- Application initialization.
+
+The splash screen must load quickly and transition automatically.
+
+### B. Welcome screen
+
+Include:
+- Premium welcome illustration or branded visual.
+- Heading: "Your Videos. Your Experience."
+- Description explaining the application.
+- Get Started button.
+- Existing user entry point if account functionality is enabled.
+- Privacy policy link.
+
+### C. Onboarding slides
+
+Create four introductory slides:
+
+Slide 1: All Your Videos in One Place.
+- Discover videos stored on the device.
+- Organize videos into folders.
+- Browse thumbnails and video information.
+
+Slide 2: Powerful Video Playback.
+- Smooth playback.
+- Multiple formats.
+- HD and 4K support where hardware permits.
+- Advanced playback controls.
+
+Slide 3: Privacy and Security.
+- Secure private folder.
+- PIN and biometric authentication.
+- Protected video storage.
+
+Slide 4: Customize Your Experience.
+- Subtitles.
+- Equalizer.
+- Picture-in-Picture.
+- Chromecast.
+- Dark and light themes.
+
+Include:
+- Next button.
+- Skip button.
+- Previous button.
+- Page indicators.
+- Get Started button on the final slide.
+
+### D. Permission management
+
+Request permissions when their associated functionality is needed.
+
+Include appropriate handling for:
+- Android media video permissions.
+- Audio permissions when necessary.
+- Selected-folder access.
+- Storage Access Framework.
+- Notifications on supported Android versions.
+- Camera or microphone only if a feature genuinely requires them.
+- Internet connectivity.
+- Casting and network discovery permissions where applicable.
+
+Explain why permissions are needed.
+
+Include:
+- Permission status.
+- Permission denied screen.
+- Permission permanently denied guidance.
+- Open Settings action.
+- Retry permission action.
+
+Do not repeatedly force permission requests.
+
+### E. First-time media scanning
+
+After permission is granted:
+- Scan accessible video locations.
+- Display scanning progress.
+- Show discovered video count.
+- Generate thumbnails.
+- Read video metadata.
+- Identify supported formats.
+- Organize files into folders.
+- Store library information locally.
+
+Show:
+- Scanning animation.
+- Number of videos found.
+- Current scanning status.
+- Cancel scanning button.
+- Empty library state.
+- Scan complete screen.
+
+After scanning, automatically navigate to the Home Dashboard.
+
+---
+
+# 4. HOME DASHBOARD
+
+Create a premium, modern and professional home dashboard.
+
+The dashboard must be the central navigation point for the entire application.
+
+### Header
+
+Display:
+- VD Player logo.
+- Application name.
+- Search icon.
+- Refresh/scan icon.
+- Settings icon.
+- Optional profile icon.
+
+### Dashboard content
+
+Create the following sections:
+
+1. Recently Played.
+2. Continue Watching.
+3. All Videos.
+4. Recently Added.
+5. Most Played.
+6. Favorite Videos.
+7. Video Folders.
+8. My Playlists.
+9. Private Folder shortcut.
+10. Downloads.
+11. Storage Overview.
+
+### Video cards
+
+Each video card must display:
+- Video thumbnail.
+- Video title.
+- Video duration.
+- Playback progress where applicable.
+- File size where appropriate.
+- More options menu.
+
+More options should provide:
+- Play.
+- Add to Favorites.
+- Add to Playlist.
+- Video Information.
+- Rename.
+- Share.
+- Move.
+- Delete.
+
+### Dashboard navigation
+
+Create a bottom navigation bar with:
+
+- Home.
+- Folders.
+- Playlists.
+- Private.
+- Settings.
+
+Make navigation smooth and consistent.
+
+The search feature must be accessible from the dashboard.
+
+### Dashboard interactions
+
+- Tapping a video opens the video player.
+- Tapping a folder opens its contents.
+- Tapping Continue Watching resumes from the saved playback position.
+- Tapping Favorites opens the favorites library.
+- Tapping Private opens secure authentication.
+- Tapping Playlists opens playlist management.
+- Tapping Settings opens the settings dashboard.
+
+Include appropriate loading, empty, error and offline states.
+
+---
+
+# 5. VIDEO LIBRARY MANAGEMENT
+
+Implement a complete local video library.
+
+### Automatic video detection
+
+The application must:
+- Scan accessible device media.
+- Detect newly added videos.
+- Detect modified videos.
+- Update deleted or moved files.
+- Avoid unnecessary repeated scanning.
+- Support manual library refresh.
+- Handle inaccessible files gracefully.
+
+### Video library display
+
+Provide:
+- Grid layout.
+- List layout.
+- Video thumbnails.
+- Video names.
+- Duration.
+- File size.
+- Resolution.
+- Format.
+- Date added.
+
+### Folder browsing
+
+Users must be able to:
+- Browse video folders.
+- Open individual folders.
+- Navigate backward.
+- View folder contents.
+- Create playlists from folder contents.
+- Hide selected folders.
+- Exclude folders from scanning.
+- Refresh folders.
+
+### Sorting
+
+Support:
+- Name A–Z.
+- Name Z–A.
+- Newest first.
+- Oldest first.
+- Largest file.
+- Smallest file.
+- Longest duration.
+- Shortest duration.
+- Resolution.
+
+### Filtering
+
+Support filters for:
+- File format.
+- Resolution.
+- Duration.
+- Folder.
+- Date.
+- Favorites.
+- Recently played.
+
+### Multiple selection
+
+Allow users to:
+- Select one video.
+- Select multiple videos.
+- Select all.
+- Delete selected videos.
+- Move selected videos.
+- Share selected videos where supported.
+- Add selected videos to playlists.
+- Add selected videos to Favorites.
+
+Implement proper file-operation confirmations.
+
+---
+
+# 6. ADVANCED VIDEO PLAYBACK ENGINE
+
+This is the most important component of VD Player.
+
+Use AndroidX Media3 ExoPlayer as the primary playback engine.
+
+Create a professional playback screen with a high-quality full-screen interface.
+
+### Player interface
+
+Display:
+- Video content.
+- Back button.
+- Video title.
+- Play/pause.
+- Previous video.
+- Next video.
+- Playback timeline.
+- Current playback time.
+- Total video duration.
+- Full-screen control.
+- Settings menu.
+- Subtitle menu.
+- Audio track menu.
+- Aspect ratio menu.
+- Playback speed menu.
+
+### Basic playback
+
+Implement:
+- Play.
+- Pause.
+- Stop.
+- Restart.
+- Previous video.
+- Next video.
+- Seek forward.
+- Seek backward.
+- Seek using timeline.
+- Resume playback.
+- Auto-play next video.
+- Repeat current video.
+- Repeat playlist.
+- Shuffle playlist.
+
+### Playback speed
+
+Provide:
+
+0.25x, 0.5x, 0.75x, 1.0x, 1.25x, 1.5x, 1.75x, 2.0x, 2.5x, 3.0x and 4.0x.
+
+Make playback speed changes immediate.
+
+### Gesture controls
+
+Implement:
+- Double-tap left side to rewind.
+- Double-tap right side to fast-forward.
+- Swipe vertically on the left side to adjust brightness.
+- Swipe vertically on the right side to adjust volume.
+- Horizontal gestures for seeking.
+- Tap screen to show or hide controls.
+- Long press for temporary playback speed increase.
+
+Provide gesture sensitivity settings.
+
+Avoid conflicting gestures with Android system navigation.
+
+### Playback position
+
+Implement:
+- Automatically save playback progress.
+- Resume from previous position.
+- Ask whether to resume or restart when appropriate.
+- Remember playback speed where configured.
+- Restore playback after interruptions.
+- Preserve playlist position.
+
+### Lock controls
+
+Provide:
+- Lock screen controls within the player.
+- Prevent accidental gestures.
+- Unlock button.
+- Maintain playback while locked.
+
+### Additional playback features
+
+Implement:
+- Full-screen playback.
+- Automatic screen rotation.
+- Manual orientation.
+- Screen timeout control.
+- A-B repeat.
+- Video bookmarking.
+- Sleep timer.
+- Frame stepping where supported.
+- Playback error recovery.
+- Audio/video synchronization controls.
+
+All controls must actually operate the playback engine.
+
+---
+
+# 7. VIDEO FORMAT AND CODEC SUPPORT
+
+Support common video containers:
+
+- MP4.
+- MKV.
+- AVI.
+- MOV.
+- FLV.
+- WMV.
+- WEBM.
+- M4V.
+- 3GP.
+- TS.
+- MPEG.
+- MPG.
+
+Support codecs according to device and decoder availability:
+
+- H.264 / AVC.
+- H.265 / HEVC.
+- VP8.
+- VP9.
+- AV1 where supported.
+- MPEG-4.
+- Other Android-supported codecs.
+
+### Decoder functionality
+
+Implement:
+- Hardware decoding.
+- Software decoding where available.
+- Automatic decoder selection.
+- Decoder capability detection.
+- Codec information display.
+- Resolution compatibility detection.
+- Frame-rate information.
+- Audio codec detection.
+- Error handling for unsupported codecs.
+
+### Playback quality
+
+Support playback at:
+- 480p.
+- 720p.
+- 1080p.
+- 1440p.
+- 4K.
+- Higher resolutions when hardware permits.
+
+Do not promise playback quality that the device cannot handle.
+
+Provide:
+- Decoder selection where supported.
+- Playback compatibility information.
+- Clear unsupported-format messages.
+- Alternative decoder guidance where available.
+
+---
+
+# 8. SUBTITLE MANAGEMENT
+
+Create a complete subtitle management interface.
+
+### Subtitle detection
+
+Automatically detect:
+- Embedded subtitles.
+- External subtitle files.
+- Multiple subtitle tracks.
+- Available subtitle languages.
+
+### Supported subtitle formats
+
+- SRT.
+- VTT.
+- SSA.
+- ASS.
+- SUB.
+- Embedded subtitle tracks supported by Media3 and available decoders.
+
+### Subtitle controls
+
+Implement:
+- Enable subtitles.
+- Disable subtitles.
+- Select subtitle track.
+- Load external subtitles.
+- Change subtitle language.
+- Change subtitle font size.
+- Change font style where supported.
+- Change text color.
+- Change background color.
+- Change background opacity.
+- Adjust subtitle position.
+- Adjust subtitle timing.
+- Synchronize subtitles.
+
+### Subtitle synchronization
+
+Allow users to move subtitle timing:
+- Earlier.
+- Later.
+
+Include adjustable timing intervals.
+
+### Additional subtitle features
+
+- Remember subtitle preferences.
+- Remember preferred language.
+- Display subtitle information.
+- Handle missing subtitles.
+- Search or download subtitles only through legitimate and authorized providers.
+- Optional AI-generated subtitles through an authorized transcription service.
+- Optional AI subtitle translation.
+
+AI subtitle generation and translation must be optional, not required for basic playback.
+
+---
+
+# 9. PRIVATE FOLDER AND SECURITY
+
+Create a secure Private Folder feature.
+
+Users must be able to store personal videos privately.
+
+### Private folder interface
+
+Include:
+- Private Folder dashboard.
+- Create PIN.
+- Confirm PIN.
+- Change PIN.
+- Pattern lock where supported.
+- Fingerprint authentication.
+- Biometric authentication.
+- Secure recovery process.
+
+### Private video management
+
+Allow:
+- Import videos into Private Folder.
+- Remove videos from Private Folder.
+- Play private videos.
+- View private video details.
+- Rename private videos.
+- Delete private videos.
+- Restore private videos where supported.
+
+### Security requirements
+
+Do not merely hide private videos from the public library.
+
+Implement:
+- Encryption at rest.
+- Secure encryption key management using Android Keystore.
+- Secure PIN verification.
+- Biometric authentication.
+- Automatic folder locking.
+- Secure temporary file handling.
+- Prevent unauthorized access to private content.
+- Secure backup and recovery design.
+- Clear private data deletion controls.
+
+Ensure private video files are not exposed through the normal media scanner or public gallery.
+
+Never store PIN passwords in plain text.
+
+---
+
+# 10. AUDIO AND SOUND CONTROLS
+
+Create a complete audio control system.
+
+### Audio playback features
+
+- Volume adjustment.
+- Mute/unmute.
+- Audio track selection.
+- Audio language selection.
+- Left/right channel balance where supported.
+- Audio synchronization.
+- Stereo playback.
+- Background audio playback.
+- Audio-only playback mode.
+- Audio focus management.
+
+### Equalizer
+
+Implement an audio equalizer with:
+- Five-band or device-supported multi-band controls.
+- Bass adjustment.
+- Treble adjustment.
+- Frequency controls.
+- Preset selection.
+
+### Equalizer presets
+
+- Normal.
+- Classical.
+- Dance.
+- Flat.
+- Hip-Hop.
+- Jazz.
+- Pop.
+- Rock.
+- Bass Boost.
+- Vocal.
+
+### Additional features
+
+- Volume booster within safe device audio limits.
+- Audio enhancement where supported.
+- Remember audio preferences.
+- Audio track switching.
+- Bluetooth audio compatibility.
+- Headphone controls.
+
+Do not advertise an equalizer as functional unless actual audio processing is implemented.
+
+---
+
+# 11. CHROMECAST AND TV CASTING
+
+Integrate Google Cast SDK.
+
+Users must be able to cast compatible videos to supported Chromecast and television devices.
+
+### Casting functionality
+
+- Discover available devices.
+- Display nearby supported devices.
+- Connect to a casting device.
+- Disconnect from a device.
+- Display casting status.
+- Start playback on television.
+- Pause and resume playback.
+- Seek through the video.
+- Adjust volume where supported.
+- Show current video information.
+- Handle connection loss.
+- Reconnect when possible.
+
+### Casting interface
+
+Create a dedicated casting dialog.
+
+Display:
+- Available devices.
+- Device name.
+- Connection status.
+- Connecting animation.
+- Disconnect button.
+
+### Additional casting requirements
+
+Handle local and online video sources according to receiver compatibility.
+
+Use supported media URLs and casting protocols. Do not assume a television can access a private local file path directly.
+
+---
+
+# 12. FLOATING VIDEO PLAYER AND PICTURE-IN-PICTURE
+
+Implement Android Picture-in-Picture using supported Android APIs.
+
+### Picture-in-Picture features
+
+- Enter PiP mode.
+- Exit PiP mode.
+- Floating video window.
+- Resize PiP window where supported.
+- Play/pause controls.
+- Return to full player.
+- Close PiP playback.
+- Maintain playback state.
+- Handle Android lifecycle changes.
+
+### Floating player
+
+Where supported, implement a separate floating playback mode.
+
+Users should be able to:
+- Move the floating window.
+- Resize the floating window.
+- Minimize playback.
+- Close the window.
+- Return to full-screen playback.
+- Play and pause.
+
+Do not use unauthorized overlays or interfere with other applications.
+
+### Split-screen support
+
+Support Android split-screen where compatible.
+
+Ensure the video continues correctly when the user changes applications.
+
+---
+
+# 13. VIDEO INFORMATION AND PROPERTIES
+
+Create a detailed video information screen.
+
+Display:
+
+- Video title.
+- File name.
+- File extension.
+- File size.
+- File location.
+- Video duration.
+- Video resolution.
+- Frame rate.
+- Video codec.
+- Audio codec.
+- Bitrate.
+- Audio channels.
+- Date created.
+- Date modified.
+- Last played date.
+- Playback progress.
+
+### Available actions
+
+- Play.
+- Rename.
+- Delete.
+- Share.
+- Move.
+- Copy where permitted.
+- Add to Favorites.
+- Add to Playlist.
+- View file location.
+- View technical information.
+
+Extract available information from the actual media file.
+
+Do not display fabricated technical details.
+
+---
+
+# 14. PLAYLIST AND FAVORITES MANAGEMENT
+
+Create a complete playlist management system.
+
+### Playlist dashboard
+
+Display:
+- All playlists.
+- Recently created playlists.
+- Playlist names.
+- Number of videos.
+- Playlist thumbnails.
+- Date created.
+
+### Playlist functionality
+
+- Create playlist.
+- Rename playlist.
+- Delete playlist.
+- Add videos.
+- Remove videos.
+- Reorder videos.
+- Select multiple videos.
+- Play all.
+- Shuffle.
+- Repeat.
+- Add folders to playlists where appropriate.
+
+### Favorites
+
+Implement:
+- Add to Favorites.
+- Remove from Favorites.
+- Favorites dashboard.
+- Sort Favorites.
+- Search Favorites.
+- Play Favorites.
+- Create playlist from Favorites.
+
+Store playlists and Favorites persistently using Room Database.
+
+---
+
+# 15. VIDEO STREAMING AND ONLINE PLAYBACK
+
+Implement online video playback for supported and authorized sources.
+
+### Supported streaming technologies
+
+- HTTP.
+- HTTPS.
+- HLS.
+- MPEG-DASH.
+- Supported progressive media URLs.
+
+### Streaming functionality
+
+- Enter video URL.
+- Open supported video links.
+- Stream online videos.
+- Buffering indicator.
+- Playback progress.
+- Resume interrupted playback where possible.
+- Network error handling.
+- Connection retry.
+- Streaming history.
+- Recently opened URLs.
+
+### Streaming quality
+
+Where the source provides multiple qualities, allow:
+- Auto.
+- Low.
+- Medium.
+- High.
+- Source quality.
+
+### Streaming interface
+
+Create a dedicated streaming screen containing:
+- URL input.
+- Play button.
+- Recently opened links.
+- Streaming history.
+- URL validation.
+- Error messages.
+
+Do not claim to support arbitrary websites or DRM-protected content unless the required licensing and playback integration exist.
+
+---
+
+# 16. FILE MANAGER
+
+Create a built-in media file manager.
+
+### File manager dashboard
+
+Display:
+- Internal storage.
+- SD card where accessible.
+- Video folders.
+- Recent files.
+- Downloads.
+- Private media entry point.
+
+### File management
+
+Implement:
+- Browse directories.
+- Open folders.
+- Create folders.
+- Rename files.
+- Rename folders.
+- Delete files.
+- Move files.
+- Copy files where permitted.
+- Share files.
+- Select multiple files.
+- Search files.
+- Sort files.
+- View file details.
+
+### Storage overview
+
+Display:
+- Total device storage where available.
+- Available storage where available.
+- Video storage usage.
+- Download storage usage.
+- File count.
+
+Use supported Android storage APIs and respect user-selected access permissions.
+
+---
+
+# 17. TRASH AND RECENTLY DELETED VIDEOS
+
+Implement a Trash system.
+
+### Trash dashboard
+
+Display:
+- Deleted video thumbnails.
+- File names.
+- Original locations where available.
+- Deletion date.
+- Retention countdown.
+
+### Trash actions
+
+- Restore video.
+- Restore selected videos.
+- Restore all.
+- Permanently delete.
+- Permanently delete selected.
+- Empty Trash.
+- Confirm deletion.
+
+Use recoverable application-managed copies or appropriate supported deletion workflows.
+
+Do not claim that every externally deleted video can be recovered.
+
+---
+
+# 18. VIDEO PLAYER CUSTOMIZATION
+
+Allow users to personalize the application.
+
+### Appearance
+
+- Dark mode.
+- Light mode.
+- Follow system theme.
+- Accent color selection.
+- Player interface customization.
+- Thumbnail layout.
+- Grid/list preference.
+- Animation settings.
+
+### Playback preferences
+
+- Default playback speed.
+- Default orientation.
+- Default aspect ratio.
+- Default subtitle language.
+- Subtitle appearance.
+- Default audio preferences.
+- Gesture sensitivity.
+- Auto-hide controls.
+- Seek interval.
+- Screen timeout.
+
+### General preferences
+
+- Default home screen.
+- Automatic scanning.
+- Continue watching.
+- Auto-play next video.
+- Remember playback position.
+- Confirm deletion.
+- Language selection.
+
+Store user preferences persistently.
+
+---
+
+# 19. VIDEO ASPECT RATIO AND DISPLAY SETTINGS
+
+Create an aspect ratio control menu.
+
+Provide:
+
+- Fit to Screen.
+- Fill Screen.
+- Stretch.
+- Crop.
+- Original.
+- Auto.
+
+Include common aspect ratios:
+
+- 16:9.
+- 4:3.
+- 18:9.
+- 21:9.
+
+### Display controls
+
+- Portrait orientation.
+- Landscape orientation.
+- Automatic rotation.
+- Screen orientation lock.
+- Full-screen playback.
+- Display brightness.
+- Display timeout.
+
+Ensure videos are not unintentionally distorted when changing display modes.
+
+---
+
+# 20. PLAYBACK HISTORY AND ACTIVITY
+
+Create a persistent playback history system.
+
+### History dashboard
+
+Display:
+- Recently watched videos.
+- Video thumbnails.
+- Video title.
+- Last played date.
+- Watched progress.
+- Remaining duration.
+
+### Continue Watching
+
+Implement:
+- Resume playback.
+- Restart playback.
+- Automatically update progress.
+- Remove video from Continue Watching.
+- Clear Continue Watching.
+
+### Activity information
+
+Display:
+- Most watched videos.
+- Total playback time.
+- Recently played.
+- Recently added.
+- Watch frequency where useful.
+
+### History management
+
+- Remove individual history entries.
+- Clear all history.
+- Search history.
+- Sort history.
+- Preserve playback position between sessions.
+
+---
+
+# 21. SEARCH AND DISCOVERY
+
+Implement a comprehensive search system.
+
+### Search functionality
+
+Allow searches by:
+- Video name.
+- File name.
+- Folder.
+- Format.
+- Resolution.
+- Duration.
+- Playlist.
+- Favorites.
+
+### Search features
+
+- Real-time search.
+- Search suggestions.
+- Recent searches.
+- Search history.
+- Clear search history.
+- Filter results.
+- Sort results.
+- Empty search results screen.
+
+Ensure search is fast and does not unnecessarily rescan the entire device for each query.
+
+---
+
+# 22. NOTIFICATIONS AND BACKGROUND CONTROLS
+
+Implement Android media notifications and background playback.
+
+### Playback notification
+
+Display:
+- Video title.
+- Thumbnail or artwork.
+- Play/pause.
+- Previous.
+- Next.
+- Playback information where supported.
+
+### Lock-screen controls
+
+Support:
+- Play.
+- Pause.
+- Previous.
+- Next.
+- Playback state.
+
+### Background playback
+
+- Continue audio playback where appropriate.
+- Maintain media session.
+- Handle audio focus.
+- Pause or respond appropriately to interruptions.
+- Handle Bluetooth controls.
+- Handle headset disconnection.
+- Stop playback correctly when the user closes it.
+
+Use Android foreground-service requirements and current platform restrictions.
+
+Do not force background video playback when Android does not permit it.
+
+---
+
+# 23. SETTINGS DASHBOARD
+
+Create a professionally organized settings interface.
+
+### General settings
+- Application language.
+- Default home screen.
+- Automatic video scanning.
+- Library refresh preferences.
+- Startup preferences.
+
+### Player settings
+- Playback speed.
+- Gesture controls.
+- Seek interval.
+- Orientation.
+- Auto-play.
+- Resume playback.
+- Lock controls.
+
+### Subtitle settings
+- Subtitle language.
+- Font size.
+- Font color.
+- Background color.
+- Position.
+- Synchronization.
+
+### Audio settings
+- Equalizer.
+- Bass.
+- Treble.
+- Audio track preferences.
+- Sound enhancement.
+
+### Appearance settings
+- Dark mode.
+- Light mode.
+- System theme.
+- Accent colors.
+- Layout preferences.
+
+### Privacy and security
+- Private folder.
+- PIN settings.
+- Biometric authentication.
+- App lock where supported.
+- Privacy controls.
+
+### Storage settings
+- Storage overview.
+- Scan folders.
+- Excluded folders.
+- Download location.
+- Trash management.
+
+### Casting settings
+- Casting preferences.
+- Device information.
+- Connection preferences.
+
+### Notifications
+- Playback notification settings.
+- Notification preferences.
+
+### About
+- App name.
+- Version number.
+- Build number.
+- Privacy policy.
+- Terms of service.
+- Open-source licenses.
+
+---
+
+# 24. ACCOUNT AND USER PROFILE
+
+Account registration must be optional.
+
+Users must be able to use basic video playback without creating an account.
+
+### Authentication
+
+Where cloud services are implemented, provide:
+- Sign up.
+- Sign in.
+- Sign out.
+- Google authentication.
+- Forgot password.
+- Reset password.
+- Email verification.
+- Secure session management.
+
+### Profile dashboard
+
+Display:
+- Profile picture.
+- Username.
+- Email.
+- Account information.
+- Subscription status.
+- Account settings.
+
+### Optional cloud synchronization
+
+Allow authenticated users to synchronize:
+- Playlists.
+- Favorites.
+- Playback history.
+- User preferences.
+- Supported backups.
+
+Private videos must never be uploaded to cloud storage without explicit user consent.
+
+Include account deletion and data deletion controls.
+
+---
+
+# 25. APP SECURITY AND PRIVACY
+
+Implement a privacy-first application.
+
+Requirements:
+
+- Secure local database.
+- Secure network connections.
+- Encrypted private media.
+- Android Keystore.
+- Secure PIN handling.
+- Biometric authentication.
+- Permission transparency.
+- Safe file operations.
+- Input validation.
+- Secure account sessions.
+- Proper error handling.
+- No exposed API keys.
+- No hardcoded passwords.
+- No unnecessary data collection.
+- No unauthorized file access.
+- No hidden uploading of user videos.
+
+Provide:
+- Privacy policy.
+- Terms of service.
+- Permission explanation.
+- Data deletion information.
+- Clear cache controls.
+- Clear history controls.
+- Account deletion.
+
+Include appropriate security testing.
+
+---
+
+# 26. MONETIZATION SYSTEM
+
+Create an optional monetization architecture.
+
+### Free version
+
+Provide:
+- Local video playback.
+- Basic video management.
+- Essential subtitles.
+- Playback history.
+- Basic customization.
+- Essential player controls.
+
+### Premium version
+
+Provide optional benefits such as:
+- Ad-free experience.
+- Advanced equalizer.
+- Additional themes.
+- Advanced subtitle customization.
+- Premium security features.
+- Cloud synchronization.
+- Advanced playback customization.
+
+### Advertising
+
+Integrate Google AdMob where appropriate.
+
+Potential placements:
+- Non-intrusive banner advertisements.
+- Interstitial advertisements at appropriate navigation transitions.
+- Optional rewarded advertisements.
+
+Never interrupt active video playback with intrusive advertisements.
+
+### Subscription
+
+Implement Google Play Billing.
+
+Support:
+- Monthly subscription.
+- Yearly subscription.
+- Lifetime purchase if offered as a supported one-time product.
+
+Provide:
+- Premium upgrade screen.
+- Pricing information.
+- Purchase confirmation.
+- Restore purchases.
+- Subscription management.
+- Subscription status.
+- Purchase error handling.
+
+Never fabricate successful purchases or subscription status.
+
+If billing or advertising credentials have not been configured, create a proper integration layer and configuration instructions rather than displaying fake purchase success.
+
+---
+
+# 27. HELP AND SUPPORT
+
+Create a Help and Support section.
+
+Include:
+
+### Frequently Asked Questions
+
+Topics:
+- How to scan videos.
+- How to play videos.
+- How to load subtitles.
+- How to change playback speed.
+- How to use Private Folder.
+- How to cast videos.
+- How to use Picture-in-Picture.
+- How to manage playlists.
+- How to restore deleted videos.
+- How to fix playback errors.
+
+### Additional support
+
+- Contact support.
+- Send feedback.
+- Report a problem.
+- Rate the application.
+- Share the application.
+- Privacy policy.
+- Terms and conditions.
+- App version.
+- Open-source licenses.
+
+Include functional navigation for all support options.
+
+---
+
+# 28. ADDITIONAL ADVANCED FEATURES
+
+Implement these additional capabilities where technically feasible.
+
+### A. Video bookmarks
+
+- Save a particular playback timestamp.
+- Add a bookmark title.
+- View saved bookmarks.
+- Jump directly to a bookmark.
+- Delete bookmarks.
+
+### B. A-B repeat
+
+- Set start point A.
+- Set end point B.
+- Repeat selected video segment.
+- Clear repeat selection.
+
+### C. Sleep timer
+
+- Set playback stop time.
+- Select timer duration.
+- Stop playback automatically.
+- Cancel timer.
+
+### D. Video thumbnail generation
+
+- Generate thumbnails for local videos.
+- Display preview images.
+- Cache thumbnails.
+- Refresh thumbnails when media changes.
+
+### E. Video-to-audio extraction
+
+Where legally permitted:
+- Extract audio from supported video files.
+- Select supported output formats.
+- Choose output location.
+- Display conversion progress.
+- Handle errors.
+- Allow users to play or share the generated audio.
+
+### F. Network drive support
+
+Where technically supported:
+- Connect to authorized network shares.
+- Browse supported network folders.
+- Play accessible network videos.
+- Handle authentication securely.
+- Handle network disconnections.
+
+### G. External application integration
+
+- Open supported video files from other applications.
+- Share videos with other applications.
+- Receive supported shared video links.
+- Handle Android share intents.
+- Support Android media file associations.
+
+### H. Optional AI features
+
+- AI subtitle generation.
+- AI subtitle translation.
+- Automatic subtitle language detection.
+- Video metadata assistance.
+
+These features must use properly configured services and must not interfere with normal offline playback.
+
+---
+
+# 29. UI/UX DESIGN REQUIREMENTS
+
+Create a premium visual identity for VD Player.
+
+### Design direction
+
+The interface must be:
+- Modern.
+- Premium.
+- Minimal.
+- Professional.
+- Elegant.
+- User-friendly.
+- Consistent.
+- Responsive.
+- Accessible.
+
+### Brand colors
+
+Use the following design system:
+
+Primary: #5145E5
+
+Secondary: #766AF2
+
+Background dark: #111218
+
+Surface dark: #1B1D26
+
+Background light: #F7F7FC
+
+Surface light: #FFFFFF
+
+Primary text dark mode: #FFFFFF
+
+Secondary text dark mode: #A8AAB8
+
+Primary text light mode: #191A23
+
+Secondary text light mode: #6E7080
+
+Use colors consistently and provide accessible contrast.
+
+### Typography
+
+Use a modern readable font such as Inter or a suitable Android system font.
+
+Establish:
+- Clear heading hierarchy.
+- Readable body text.
+- Consistent font sizes.
+- Consistent spacing.
+- Proper button labels.
+
+### Components
+
+Create reusable components for:
+- Buttons.
+- Video cards.
+- Folder cards.
+- Search fields.
+- Bottom navigation.
+- Dialogs.
+- Bottom sheets.
+- Playback controls.
+- Settings rows.
+- Loading indicators.
+- Empty states.
+- Error states.
+- Permission prompts.
+
+### Animations
+
+Implement:
+- Smooth screen transitions.
+- Subtle button interactions.
+- Loading animations.
+- Thumbnail loading transitions.
+- Player control transitions.
+- Dialog animations.
+
+Avoid excessive animations that reduce performance.
+
+### Responsive interface
+
+Support:
+- Small Android phones.
+- Large Android phones.
+- Tablets.
+- Different screen densities.
+- Portrait mode.
+- Landscape mode.
+
+---
+
+# 30. DATABASE AND DATA MANAGEMENT
+
+Create a persistent local database using Room.
+
+Design appropriate entities for:
+
+1. VideoEntity.
+2. FolderEntity.
+3. PlaylistEntity.
+4. PlaylistVideoEntity.
+5. FavoriteEntity.
+6. PlaybackHistoryEntity.
+7. BookmarkEntity.
+8. DownloadEntity.
+9. SubtitlePreferenceEntity.
+10. UserPreferenceEntity.
+11. PrivateMediaEntity.
+12. TrashEntity.
+
+Implement:
+- Database relationships.
+- Database migrations.
+- Indexing for fast searches.
+- Persistent playback progress.
+- Persistent settings.
+- Safe media reference management.
+- Data cleanup.
+
+The app must retain essential local data after being closed and reopened.
+
+---
+
+# 31. PERFORMANCE AND RELIABILITY
+
+The application must be optimized for real Android devices.
+
+### Performance requirements
+
+- Fast startup.
+- Efficient media scanning.
+- Smooth scrolling.
+- Efficient thumbnail caching.
+- Low memory usage.
+- Efficient database queries.
+- Reliable video playback.
+- Proper background task handling.
+- Minimal battery consumption.
+
+### Error handling
+
+Handle:
+- Unsupported video formats.
+- Corrupted media.
+- Missing files.
+- Permission errors.
+- Storage limitations.
+- Decoder errors.
+- Network interruptions.
+- Casting failures.
+- Subtitle loading failures.
+- Database errors.
+- Authentication errors.
+
+Show understandable error messages and provide recovery options where possible.
+
+### Offline support
+
+Core local playback must work without internet connectivity.
+
+Internet must only be required for features that genuinely depend on online services.
+
+---
+
+# 32. NAVIGATION AND SCREEN FLOW
+
+Implement the following application navigation:
+
+SPLASH SCREEN
+↓
+WELCOME SCREEN
+↓
+ONBOARDING
+↓
+PERMISSION MANAGEMENT
+↓
+FIRST-TIME VIDEO SCANNING
+↓
+HOME DASHBOARD
+
+From Home Dashboard, users can navigate to:
+
+- All Videos.
+- Folders.
+- Video Player.
+- Private Folder.
+- Playlists.
+- Favorites.
+- History.
+- Streaming.
+- Downloads.
+- File Manager.
+- Trash.
+- Settings.
+- Profile.
+- Help and Support.
+
+The Video Player must be accessible directly by selecting any video.
+
+Provide correct back navigation and preserve screen state where appropriate.
+
+---
+
+# 33. FUNCTIONALITY AND QUALITY ASSURANCE
+
+This is a critical requirement.
+
+Do not create a frontend-only application.
+
+Every advertised feature must be connected to its actual functionality.
+
+Examples:
+
+- The Play button must play the selected video.
+- The Pause button must pause playback.
+- The search bar must return matching results.
+- The scan button must scan accessible media.
+- The Favorites button must save and retrieve favorites.
+- The playlist feature must persist playlist information.
+- The Private Folder must enforce real protection.
+- The subtitle menu must load actual subtitle tracks.
+- The equalizer must control supported audio processing.
+- Chromecast must establish real supported casting sessions.
+- Picture-in-Picture must use Android's actual PiP functionality.
+- The delete button must perform the appropriate file operation.
+- The Trash feature must support actual restoration of retained files.
+- The settings switches must change real application preferences.
+- Premium purchases must use actual billing verification.
+
+Never use fake playback progress, simulated device scanning, placeholder media results or false success messages in the production application.
+
+If a feature depends on an API, SDK, device capability or external configuration, implement the correct integration and clearly document anything that still needs configuration.
+
+---
+
+# 34. TESTING REQUIREMENTS
+
+Test the application on multiple Android versions and device types.
+
+Test:
+
+- First-time launch.
+- Permission acceptance.
+- Permission denial.
+- Media scanning.
+- Empty library.
+- Large media libraries.
+- Multiple video formats.
+- Playback controls.
+- Playback speed.
+- Subtitle synchronization.
+- Audio tracks.
+- Private folder security.
+- Biometric authentication.
+- Playlist management.
+- File operations.
+- Trash restoration.
+- Picture-in-Picture.
+- Background playback.
+- Chromecast.
+- Streaming.
+- Dark and light themes.
+- Application restart.
+- Low-storage conditions.
+- Offline functionality.
+- Subscription and purchase restoration.
+
+Use automated tests where appropriate, plus real-device testing.
+
+---
+
+# 35. ANDROID BUILD AND RELEASE
+
+Prepare the application for Android distribution.
+
+Include:
+
+- Correct application ID.
+- Application name: VD Player.
+- Version name.
+- Version code.
+- App launcher icon.
+- Adaptive icon.
+- Splash screen branding.
+- Android manifest.
+- Required permissions.
+- App signing configuration.
+- Release build configuration.
+
+Generate:
+
+1. Debug APK.
+2. Release APK.
+3. Android App Bundle (AAB).
+
+Ensure release builds are properly signed.
+
+Prepare the application for Google Play Store submission.
+
+Do not expose signing keys or passwords in source control.
+
+---
+
+# 36. DEVELOPMENT EXECUTION INSTRUCTIONS
+
+Build VD Player in a structured sequence.
+
+Do not attempt to generate the entire application as disconnected screens in one operation.
+
+Follow these implementation stages:
+
+**STAGE 1 – Foundation**
+- Create the Android project.
+- Configure dependencies.
+- Establish architecture.
+- Create branding.
+- Build splash screen.
+- Build onboarding.
+- Implement permissions.
+
+**STAGE 2 – Main Application**
+- Build Home Dashboard.
+- Implement video scanning.
+- Implement video library.
+- Implement folders.
+- Implement search.
+
+**STAGE 3 – Playback Engine**
+- Integrate Media3 ExoPlayer.
+- Build playback screen.
+- Implement gestures.
+- Implement playback speed.
+- Implement format and codec handling.
+- Implement playback history.
+
+**STAGE 4 – Media Features**
+- Implement subtitles.
+- Implement audio controls.
+- Implement equalizer.
+- Implement playlists.
+- Implement Favorites.
+- Implement bookmarks.
+
+**STAGE 5 – Privacy and File Management**
+- Implement Private Folder.
+- Implement encryption.
+- Implement biometric authentication.
+- Implement File Manager.
+- Implement Trash.
+
+**STAGE 6 – Advanced Playback**
+- Implement Picture-in-Picture.
+- Implement floating player.
+- Implement background controls.
+- Implement Chromecast.
+- Implement streaming.
+
+**STAGE 7 – Settings and Business**
+- Implement customization.
+- Implement settings.
+- Implement optional accounts.
+- Implement premium subscriptions.
+- Implement advertisements.
+- Implement Help and Support.
+
+**STAGE 8 – Finalization**
+- Test all functionality.
+- Fix bugs.
+- Optimize performance.
+- Review security.
+- Generate APK and AAB.
+- Prepare release documentation.
+
+### Rules for AI development
+
+1. Before modifying an existing project, inspect its current structure.
+2. Do not unnecessarily delete existing working code.
+3. Maintain a clear project architecture.
+4. Implement features in small, testable stages.
+5. Never replace functional implementations with mock interfaces.
+6. Do not leave important buttons inactive.
+7. Do not introduce broken imports or missing dependencies.
+8. Resolve build errors before moving to the next stage.
+9. Preserve existing functionality when implementing new features.
+10. Document dependencies, SDK requirements and external configuration.
+11. Keep all API keys and secrets secure.
+12. Do not claim a feature is complete until it has been implemented and tested.
+
+When one stage is complete, provide:
+- Files created.
+- Files modified.
+- Features implemented.
+- Dependencies added.
+- Tests performed.
+- Known limitations.
+- Next implementation stage.
+
+If the project is too large for one generation, continue from the existing project without rebuilding completed functionality.
+
+---
+
+# 37. FINAL PRODUCT EXPECTATION
+
+The final result must be a complete, polished Android video player named:
+
+**VD Player – Premium Video Player App**
+
+It should provide a premium experience comparable to established video players such as XPlayer.
+
+The application must combine:
+
+- Powerful video playback.
+- Multiple video formats.
+- Advanced playback controls.
+- Subtitle management.
+- Audio enhancement.
+- Private video protection.
+- Chromecast.
+- Picture-in-Picture.
+- Online streaming.
+- Video library management.
+- File management.
+- Playlists.
+- Favorites.
+- Playback history.
+- Customization.
+- Privacy and security.
+- Optional premium monetization.
+
+The final application must be stable, functional, secure, visually polished and ready for real-device testing.
+
+**MOST IMPORTANT INSTRUCTION: Build a genuine working video player application. Do not prioritize visual appearance over functionality. The application must actually play and manage videos, and all implemented features must work as described.**

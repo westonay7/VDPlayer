@@ -1,0 +1,14 @@
+<svg width="512" height="512" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="vdPrismGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5145E5" />
+      <stop offset="100%" stop-color="#766AF2" />
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="11" fill="url(#vdPrismGrad)" />
+  <path
+    d="M15.2 12.6C15.2 11.75 16.14 11.24 16.85 11.7L28.4 19.1C29.06 19.52 29.06 20.48 28.4 20.9L16.85 28.3C16.14 28.76 15.2 28.25 15.2 27.4V12.6Z"
+    fill="#FFFFFF"
+  />
+  <rect x="11" y="13.5" width="2.4" height="13" rx="1.2" fill="rgba(255,255,255,0.65)" />
+</svg>
