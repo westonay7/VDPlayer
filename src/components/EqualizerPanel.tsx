@@ -68,7 +68,7 @@ export const EqualizerPanel: React.FC<EqualizerPanelProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="w-full max-w-md bg-[#111218]/95 backdrop-blur-xl text-white border border-white/15 rounded-2xl p-5 shadow-2xl max-h-[82vh] overflow-y-auto">
+    <div className="w-full max-w-md bg-[#111218]/95 backdrop-blur-xl text-white border border-white/15 rounded-2xl p-4 sm:p-5 shadow-2xl max-h-[74dvh] sm:max-h-[80dvh] overflow-y-auto">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5">
           <Headphones className="w-5 h-5 text-[#766AF2]" />
@@ -137,10 +137,10 @@ export const EqualizerPanel: React.FC<EqualizerPanelProps> = ({ onClose }) => {
       </div>
 
       {/* 5-Band Sliders */}
-      <div className="grid grid-cols-5 gap-2 p-3 rounded-xl bg-[#1B1D26] mb-4">
+      <div className="grid grid-cols-5 gap-1 sm:gap-2 p-2.5 sm:p-3 rounded-xl bg-[#1B1D26] mb-4">
         {EQ_LABELS.map((label, idx) => (
-          <div key={label} className="flex flex-col items-center gap-2">
-            <span className="font-mono-nums text-[11px] text-[#766AF2]">
+          <div key={label} className="flex flex-col items-center gap-1.5 sm:gap-2">
+            <span className="font-mono-nums text-[10px] sm:text-[11px] text-[#766AF2]">
               {eq.bands[idx] > 0 ? `+${eq.bands[idx]}` : eq.bands[idx]}dB
             </span>
             <input
@@ -150,7 +150,7 @@ export const EqualizerPanel: React.FC<EqualizerPanelProps> = ({ onClose }) => {
               step={1}
               value={eq.bands[idx]}
               onChange={(e) => handleBandChange(idx, Number(e.target.value))}
-              className="h-24 w-2 accent-[#5145E5] cursor-pointer"
+              className="h-20 sm:h-24 w-2 accent-[#5145E5] cursor-pointer"
               style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
               aria-label={`${label} band`}
             />

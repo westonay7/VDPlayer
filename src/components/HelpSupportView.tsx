@@ -4,8 +4,8 @@ import { usePlayer } from '../context/PlayerContext';
 
 const FAQS = [
   {
-    q: 'How do I scan and import videos from my device?',
-    a: 'Click "Import Video" in the top bar or visit Folders > Scan Directory to pick individual video files or an entire folder. Supported videos and matching subtitle files are indexed directly into local IndexedDB storage.',
+    q: 'How does VD Player list videos from my device?',
+    a: 'Click "Device Videos" in the top bar or link your device Video/Movies/Downloads folder once. VD Player uses the File System Access API to automatically scan and list videos on your phone, tablet, laptop, or PC without copying files.',
   },
   {
     q: 'How do I play videos and use gesture controls?',
@@ -30,6 +30,18 @@ const FAQS = [
   {
     q: 'How do Picture-in-Picture, Floating Player, and Background Playback work?',
     a: 'Use the PiP icon in the player top bar for native browser/Android Picture-in-Picture, or tap Minimize for the draggable Floating Mini-Player. With Background Playback enabled in Settings, audio and MediaSession lock-screen notification controls remain active when switching tabs or locking your screen.',
+  },
+  {
+    q: 'How do Dark, Light, and System themes work?',
+    a: 'Use the Moon/Sun toggle in the top header or visit Settings > Appearance to switch between Dark, Light, and System themes, as well as customize your accent color.',
+  },
+  {
+    q: 'What does Optional Account Sync back up?',
+    a: 'Signing in with verified email or Google lets you back up and restore playlists, favorite video markers, playback history, bookmarks, stream history, and player preferences. Private Folder encrypted media always stays strictly local on your device.',
+  },
+  {
+    q: 'How do VD Player Pro subscriptions and Google Play Billing work?',
+    a: 'All core playback, EQ, subtitle sync, casting, and Private Folder encryption are free. When installed as an Android Trusted Web Activity (TWA) from Google Play, the Premium & Pro screen connects directly to Google Play Billing via the Digital Goods API and lets you manage subscriptions on Google Play.',
   },
   {
     q: 'How do I manage playlists and reorder videos?',
@@ -107,8 +119,8 @@ export const HelpSupportView: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
+        <div className="md:col-span-7 space-y-3">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -126,7 +138,7 @@ export const HelpSupportView: React.FC = () => {
                 >
                   <button
                     onClick={() => setOpenIdx(isOpen ? null : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left"
+                    className="w-full px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 text-left"
                   >
                     <span className="font-semibold text-sm flex items-center gap-2.5">
                       <HelpCircle className="w-4 h-4 text-[#5145E5] shrink-0" />
@@ -139,7 +151,7 @@ export const HelpSupportView: React.FC = () => {
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-4 text-xs sm:text-sm text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
+                    <div className="px-4 sm:px-5 pb-4 text-xs sm:text-sm text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
                       {item.a}
                     </div>
                   )}
@@ -151,7 +163,7 @@ export const HelpSupportView: React.FC = () => {
 
         <form
           onSubmit={handleReportSubmit}
-          className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-6 space-y-4"
+          className="md:col-span-5 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 space-y-4"
         >
           <div className="flex items-center gap-2">
             <Mail className="w-5 h-5 text-[#5145E5]" />

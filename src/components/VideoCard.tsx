@@ -145,7 +145,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         <button
           type="button"
           onClick={handlePrimaryClick}
-          className="relative w-32 sm:w-36 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0 text-left"
+          className="relative w-24 sm:w-36 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0 text-left"
         >
           {video.thumbnailDataUrl ? (
             <img
@@ -200,14 +200,14 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             </button>
           )}
 
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums">
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums">
             <span>{resLabel}</span>
             <span aria-hidden="true">·</span>
             <span>{formatBytes(video.sizeBytes)}</span>
             <span aria-hidden="true">·</span>
             <span>{video.extension}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-sans truncate max-w-[140px]">{video.folderName}</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <span className="hidden sm:inline font-sans truncate max-w-[140px]">{video.folderName}</span>
           </div>
         </div>
 
@@ -352,11 +352,21 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               <input
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setRenaming(false);
+                }}
                 autoFocus
                 className="w-full px-2 py-1 text-xs rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-[#5145E5] outline-none"
               />
               <button type="submit" className="text-xs font-semibold text-[#5145E5]">
                 OK
+              </button>
+              <button
+                type="button"
+                onClick={() => setRenaming(false)}
+                className="text-xs text-[#6E7080]"
+              >
+                Cancel
               </button>
             </form>
           ) : (
@@ -381,7 +391,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           type="button"
           onClick={() => setMenuOpen((o) => !o)}
           aria-label="Video options"
-          className="min-h-[36px] min-w-[36px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080] dark:text-[#A8AAB8] shrink-0"
+          className="min-h-[40px] min-w-[40px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080] dark:text-[#A8AAB8] shrink-0"
         >
           <MoreVertical className="w-4 h-4" />
         </button>

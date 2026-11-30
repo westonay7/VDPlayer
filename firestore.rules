@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'emailVerified', 'plan', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'emailVerified', 'plan', 'activeSubscriptionSku', 'createdAt', 'updatedAt', 'lastSyncedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        data.email.lower() == request.auth.token.email.lower() &&
+        data.emailVerified is bool && data.emailVerified == true &&
+        data.plan is string && data.plan in ['free', 'pro'] &&
+        (!('activeSubscriptionSku' in data) || (data.activeSubscriptionSku is string && data.activeSubscriptionSku.size() >= 1 && data.activeSubscriptionSku.size() <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('lastSyncedAt' in data) || data.lastSyncedAt is timestamp);
+    }
+
+    match /users/{userId} {
+      // Strictly isolated PII: owner-only get; listing all users is forbidden
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'activeSubscriptionSku', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastSyncedAt', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'emailVerified', 'plan', 'activeSubscriptionSku', 'updatedAt', 'lastSyncedAt'])
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+  }
+}

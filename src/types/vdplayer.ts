@@ -11,6 +11,7 @@ export type AppRoute =
   | 'trash'
   | 'settings'
   | 'account'
+  | 'premium'
   | 'help';
 
 export type LaunchStage = 'splash' | 'welcome' | 'onboarding' | 'permissions' | 'scanning' | 'ready';
@@ -233,6 +234,7 @@ export interface UserPreferences {
   confirmDelete: boolean;
   notificationsEnabled: boolean;
   backgroundPlaybackEnabled: boolean;
+  personalizedAdsConsent: boolean;
   castReceiverAppId?: string;
   language: string;
   subtitleStyle: SubtitleStyle;
@@ -247,5 +249,6 @@ export interface UserProfile {
   gmailVerified?: boolean;
   createdAt?: number;
   lastSyncedAt?: number | null;
-  plan: 'free';
+  plan: 'free' | 'pro';
+  activeSubscriptionSku?: string;
 }

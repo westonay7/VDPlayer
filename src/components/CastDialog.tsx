@@ -227,7 +227,7 @@ export const CastDialog: React.FC<CastDialogProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-md w-full max-h-[90vh] overflow-y-auto bg-[#1B1D26] text-white rounded-2xl border border-white/15 p-6 shadow-2xl space-y-4">
+      <div className="max-w-md w-full max-h-[90dvh] overflow-y-auto bg-[#1B1D26] text-white rounded-2xl border border-white/15 p-4 sm:p-6 shadow-2xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Cast className="w-5 h-5 text-[#766AF2]" />
@@ -319,7 +319,7 @@ export const CastDialog: React.FC<CastDialogProps> = ({
                   <span>{formatDuration(castSnap.duration)}</span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => castSeekTo(Math.max(0, castSnap.currentTime - 10))}

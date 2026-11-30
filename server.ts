@@ -132,6 +132,8 @@ interface StoredSyncData {
   playlists: unknown[];
   favoriteIds: string[];
   history: unknown[];
+  bookmarks?: unknown[];
+  streamHistory?: unknown[];
   preferences?: Record<string, unknown>;
   syncedAt: number;
 }
@@ -807,7 +809,45 @@ async function startServer() {
     res.json({ user: sanitizePublicUser(auth.user) });
   });
 
-  // --- Account Cloud Sync Routes (Playlists, Favorites, History, Preferences) ---
+  app.patch('/api/account/profile', async (req, res) => {
+    try {
+      const auth = await authenticateRequest(req);
+      if (!auth) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      if (auth.usedCookie && !passesCookieCsrfCheck(req)) {
+        res.status(403).json({ error: 'Request origin rejected.' });
+        return;
+      }
+
+      const { name } = req.body as { name?: unknown };
+      if (typeof name !== 'string') {
+        res.status(400).json({ error: 'Display name is required.' });
+        return;
+      }
+      const cleanName = name.trim();
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        res.status(400).json({ error: 'Display name must be between 2 and 80 characters.' });
+        return;
+      }
+
+      const store = await readUsersStore();
+      const idx = store.users.findIndex((u) => u.id === auth.user.id);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Account not found.' });
+        return;
+      }
+      store.users[idx].name = cleanName;
+      await writeUsersStore(store);
+
+      res.json({ user: sanitizePublicUser(store.users[idx]) });
+    } catch {
+      res.status(500).json({ error: 'Failed to update profile.' });
+    }
+  });
+
+  // --- Account Cloud Sync Routes (Playlists, Favorites, History, Bookmarks, Streams, Preferences) ---
   app.get('/api/account/sync', async (req, res) => {
     const auth = await authenticateRequest(req);
     if (!auth) {
@@ -829,10 +869,12 @@ async function startServer() {
         return;
       }
 
-      const { playlists, favoriteIds, history, preferences } = req.body as {
+      const { playlists, favoriteIds, history, bookmarks, streamHistory, preferences } = req.body as {
         playlists?: unknown;
         favoriteIds?: unknown;
         history?: unknown;
+        bookmarks?: unknown;
+        streamHistory?: unknown;
         preferences?: unknown;
       };
 
@@ -850,6 +892,8 @@ async function startServer() {
           ? favoriteIds.filter((x): x is string => typeof x === 'string').slice(0, 1000)
           : [],
         history: Array.isArray(history) ? history.slice(0, 200) : [],
+        bookmarks: Array.isArray(bookmarks) ? bookmarks.slice(0, 500) : [],
+        streamHistory: Array.isArray(streamHistory) ? streamHistory.slice(0, 100) : [],
         preferences:
           preferences && typeof preferences === 'object' && !Array.isArray(preferences)
             ? (preferences as Record<string, unknown>)

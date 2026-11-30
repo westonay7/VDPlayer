@@ -55,6 +55,7 @@ import {
   requestDirectoryReadPermission,
 } from '../utils/deviceLibrary';
 import { parseSubtitleContent } from '../utils/subtitleParser';
+import { reload } from 'firebase/auth';
 import {
   authenticateWithGooglePopup,
   changeFirebasePassword,
@@ -63,12 +64,24 @@ import {
   deleteFirebaseAccountWithPassword,
   firebaseAuth,
   formatFirebaseAuthError,
+  getFirebaseErrorCode,
   initGoogleAuth,
   registerWithEmailAndSendVerification,
   resendFirebaseVerificationEmail,
   sendFirebasePasswordReset,
   signInWithFirebaseEmail,
+  updateFirebaseDisplayName,
+  verifyEmailWithOobCode,
+  waitForInitialFirebaseUser,
 } from '../services/googleAuth';
+import {
+  deleteFirestoreUserProfile,
+  updateFirestoreLastSynced,
+  updateFirestoreProfileName,
+  updateFirestoreProfilePlan,
+  upsertVerifiedUserProfileToFirestore,
+} from '../services/firestoreProfile';
+import { listActivePlayPurchases } from '../utils/playBilling';
 
 export interface ActivePlaybackSession {
   video: VideoItem;
@@ -93,6 +106,8 @@ interface PlayerContextValue {
   setLaunchStage: (stage: LaunchStage) => void;
   route: AppRoute;
   setRoute: (route: AppRoute) => void;
+  pendingFolderId: string | null;
+  setPendingFolderId: (id: string | null) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
 
@@ -220,18 +235,25 @@ interface PlayerContextValue {
   exportLibraryBackupJson: () => string;
   authBusy: boolean;
   pendingVerificationEmail: string | null;
+  gmailAuthorizedNotice: {
+    ok: boolean;
+    email: string;
+    accountReady?: boolean;
+    error?: string;
+  } | null;
+  dismissGmailAuthorizedNotice: () => void;
   signUp: (
     name: string,
     email: string,
     password: string
-  ) => Promise<{ ok: boolean; verificationSent?: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; verificationSent?: boolean; error?: string; errorCode?: string }>;
   resendVerificationEmail: () => Promise<{ ok: boolean; error?: string }>;
   checkEmailVerificationStatus: () => Promise<{ ok: boolean; verified: boolean; error?: string }>;
   cancelPendingVerification: () => Promise<void>;
   signIn: (
     email: string,
     password: string
-  ) => Promise<{ ok: boolean; verificationRequired?: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; verificationRequired?: boolean; error?: string; errorCode?: string }>;
   signInWithGoogle: () => Promise<{
     ok: boolean;
     error?: string;
@@ -239,6 +261,8 @@ interface PlayerContextValue {
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   resetPasswordWithRecovery: (email: string, recoveryCode: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   changeAccountPassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  updateAccountName: (newName: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyPlayEntitlements: () => Promise<{ supported: boolean; activeSku?: string }>;
   signOut: () => Promise<void>;
   syncAccountData: () => Promise<void>;
   restoreAccountData: () => Promise<void>;
@@ -259,6 +283,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isHydrated, setIsHydrated] = useState(false);
   const [launchStage, setLaunchStage] = useState<LaunchStage>('splash');
   const [route, setRoute] = useState<AppRoute>('home');
+  const [pendingFolderId, setPendingFolderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [videos, setVideos] = useState<VideoItem[]>([]);
@@ -295,19 +320,34 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [gmailAuthorizedNotice, setGmailAuthorizedNotice] = useState<{
+    ok: boolean;
+    email: string;
+    accountReady?: boolean;
+    error?: string;
+  } | null>(null);
 
   const lastActivityRef = useRef<number>(Date.now());
   const videosRef = useRef<VideoItem[]>([]);
   const foldersRef = useRef<FolderItem[]>([]);
   const trashRef = useRef<TrashItem[]>([]);
+  const profileRef = useRef<UserProfile>(DEFAULT_PROFILE);
   const shuffleHistoryRef = useRef<number[]>([]);
   const initialAutoSyncedRef = useRef(false);
   const launchPickerAttemptedRef = useRef(false);
   const prevSignedInRef = useRef(false);
+  const verificationCheckInFlightRef = useRef<Promise<{
+    ok: boolean;
+    verified: boolean;
+    error?: string;
+  }> | null>(null);
 
   useEffect(() => {
     videosRef.current = videos;
   }, [videos]);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   useEffect(() => {
     foldersRef.current = folders;
@@ -409,41 +449,140 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setPrivateVideos(pMeta);
         setStorageEstimate(est);
 
-        // Verify live server session cookie if present
-        try {
-          const meRes = await fetch('/api/auth/me', { credentials: 'include' });
-          if (meRes.ok) {
-            const meData = (await meRes.json()) as {
-              user: {
-                id: string;
-                name: string;
-                email: string;
-                gmailVerified?: boolean;
-                createdAt: number;
-                lastSyncedAt: number | null;
-              } | null;
+        // Handle Firebase email verification callback links (?mode=verifyEmail&oobCode=...)
+        let verifiedEmailFromLink: { ok: boolean; email: string; error?: string } | null = null;
+        if (typeof window !== 'undefined' && window.location.search) {
+          const params = new URLSearchParams(window.location.search);
+          const mode = params.get('mode');
+          const oobCode = params.get('oobCode');
+          if (mode === 'verifyEmail' && oobCode) {
+            const verifyRes = await verifyEmailWithOobCode(oobCode);
+            const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+            window.history.replaceState({}, '', cleanUrl);
+            verifiedEmailFromLink = {
+              ok: verifyRes.ok,
+              email: verifyRes.email || '',
+              error: verifyRes.error,
             };
-            if (meData.user) {
-              const syncedProfile: UserProfile = {
-                id: meData.user.id,
-                signedIn: true,
-                name: meData.user.name,
-                email: meData.user.email,
-                gmailVerified: Boolean(meData.user.gmailVerified),
-                createdAt: meData.user.createdAt,
-                lastSyncedAt: meData.user.lastSyncedAt,
-                plan: 'free',
-              };
-              setProfile(syncedProfile);
-              await dbService.saveUserProfile(syncedProfile);
-            } else {
+          }
+        }
+
+        // Restore persistent Firebase Auth session and Cloud Firestore profile
+        try {
+          const fbUser = await waitForInitialFirebaseUser();
+          if (fbUser) {
+            try {
+              await reload(fbUser);
+            } catch {
+              // Offline fallback: retain last known verified state if network unavailable
+            }
+
+            if (verifiedEmailFromLink) {
+              setGmailAuthorizedNotice({
+                ok: verifiedEmailFromLink.ok,
+                email: verifiedEmailFromLink.email || fbUser.email || '',
+                accountReady: Boolean(verifiedEmailFromLink.ok && fbUser.emailVerified),
+                error: verifiedEmailFromLink.error,
+              });
+            }
+
+            if (!fbUser.emailVerified) {
+              setPendingVerificationEmail((fbUser.email || '').toLowerCase() || null);
               setProfile(DEFAULT_PROFILE);
+            } else {
+              let resolvedProfile: UserProfile = {
+                id: fbUser.uid,
+                signedIn: true,
+                name:
+                  fbUser.displayName ||
+                  prof.name ||
+                  fbUser.email?.split('@')[0] ||
+                  'VD Player User',
+                email: (fbUser.email || prof.email || '').toLowerCase(),
+                gmailVerified: true,
+                createdAt: prof.createdAt || Date.now(),
+                lastSyncedAt: prof.lastSyncedAt || null,
+                plan: prof.plan === 'pro' ? 'pro' : 'free',
+                activeSubscriptionSku: prof.activeSubscriptionSku,
+              };
+
+              try {
+                const idToken = await fbUser.getIdToken(true);
+                const sessionRes = await fetch('/api/auth/firebase-session', {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'VDPlayer' },
+                  body: JSON.stringify({
+                    idToken,
+                    displayName: fbUser.displayName || undefined,
+                  }),
+                });
+                if (sessionRes.ok) {
+                  const sData = (await sessionRes.json()) as {
+                    token?: string;
+                    user: {
+                      id: string;
+                      name: string;
+                      email: string;
+                      gmailVerified?: boolean;
+                      createdAt: number;
+                      lastSyncedAt: number | null;
+                    };
+                  };
+                  setAuthToken(sData.token || null);
+                  resolvedProfile = {
+                    ...resolvedProfile,
+                    id: sData.user.id,
+                    name: sData.user.name,
+                    email: sData.user.email,
+                    createdAt: sData.user.createdAt,
+                    lastSyncedAt: sData.user.lastSyncedAt,
+                  };
+                }
+              } catch {
+                // Keep offline Firebase Auth session active
+              }
+
+              try {
+                const fsProfile = await upsertVerifiedUserProfileToFirestore({
+                  uid: fbUser.uid,
+                  name: resolvedProfile.name,
+                  email: fbUser.email || resolvedProfile.email,
+                  plan: resolvedProfile.plan,
+                  activeSubscriptionSku: resolvedProfile.activeSubscriptionSku,
+                });
+                if (fsProfile) {
+                  resolvedProfile = {
+                    ...resolvedProfile,
+                    name: fsProfile.name,
+                    plan: fsProfile.plan,
+                    activeSubscriptionSku: fsProfile.activeSubscriptionSku,
+                    createdAt: fsProfile.createdAt,
+                    lastSyncedAt: fsProfile.lastSyncedAt ?? resolvedProfile.lastSyncedAt,
+                  };
+                }
+              } catch (fsErr) {
+                console.error('Firestore profile hydration notice:', fsErr);
+              }
+
+              setPendingVerificationEmail(null);
+              setProfile(resolvedProfile);
+              await dbService.saveUserProfile(resolvedProfile);
             }
           } else {
-            setProfile(prof);
+            if (verifiedEmailFromLink) {
+              setGmailAuthorizedNotice({
+                ok: verifiedEmailFromLink.ok,
+                email: verifiedEmailFromLink.email,
+                accountReady: false,
+                error: verifiedEmailFromLink.error,
+              });
+            }
+            setPendingVerificationEmail(null);
+            setProfile(DEFAULT_PROFILE);
           }
         } catch {
-          setProfile(prof);
+          setProfile(DEFAULT_PROFILE);
         }
 
         setIsHydrated(true);
@@ -2388,7 +2527,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return { ok: false, error: data.error || 'Could not establish verified session.' };
       }
       setAuthToken(data.token || null);
-      const nextProfile: UserProfile = {
+      let nextProfile: UserProfile = {
         id: data.user.id,
         signedIn: true,
         name: data.user.name,
@@ -2396,8 +2535,35 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         gmailVerified: Boolean(data.user.gmailVerified),
         createdAt: data.user.createdAt,
         lastSyncedAt: data.user.lastSyncedAt,
-        plan: 'free',
+        plan: profileRef.current.plan === 'pro' ? 'pro' : 'free',
+        activeSubscriptionSku: profileRef.current.activeSubscriptionSku,
       };
+
+      const fbUser = firebaseAuth.currentUser;
+      if (fbUser && fbUser.emailVerified) {
+        try {
+          const fsProfile = await upsertVerifiedUserProfileToFirestore({
+            uid: fbUser.uid,
+            name: displayName?.trim() || nextProfile.name,
+            email: fbUser.email || nextProfile.email,
+            plan: nextProfile.plan,
+            activeSubscriptionSku: nextProfile.activeSubscriptionSku,
+          });
+          if (fsProfile) {
+            nextProfile = {
+              ...nextProfile,
+              name: fsProfile.name,
+              plan: fsProfile.plan,
+              activeSubscriptionSku: fsProfile.activeSubscriptionSku,
+              createdAt: fsProfile.createdAt,
+              lastSyncedAt: fsProfile.lastSyncedAt ?? nextProfile.lastSyncedAt,
+            };
+          }
+        } catch (fsErr) {
+          console.error('Failed to sync profile to Cloud Firestore:', fsErr);
+        }
+      }
+
       setProfile(nextProfile);
       await dbService.saveUserProfile(nextProfile);
       setPendingVerificationEmail(null);
@@ -2406,12 +2572,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     []
   );
 
+  const dismissGmailAuthorizedNotice = useCallback(() => {
+    setGmailAuthorizedNotice(null);
+  }, []);
+
   const signUp = useCallback(
     async (
       name: string,
       email: string,
       password: string
-    ): Promise<{ ok: boolean; verificationSent?: boolean; error?: string }> => {
+    ): Promise<{ ok: boolean; verificationSent?: boolean; error?: string; errorCode?: string }> => {
       setAuthBusy(true);
       try {
         await registerWithEmailAndSendVerification(name, email, password);
@@ -2420,7 +2590,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         showToast(`Verification email sent to ${cleanEmail}`, 'success');
         return { ok: true, verificationSent: true };
       } catch (err) {
-        return { ok: false, error: formatFirebaseAuthError(err) };
+        return {
+          ok: false,
+          error: formatFirebaseAuthError(err),
+          errorCode: getFirebaseErrorCode(err),
+        };
       } finally {
         setAuthBusy(false);
       }
@@ -2442,28 +2616,79 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [showToast]);
 
   const checkEmailVerificationStatus = useCallback(async () => {
-    setAuthBusy(true);
-    try {
-      const status = await checkFirebaseEmailVerified();
-      if (!status.verified || !status.idToken) {
-        return {
-          ok: true,
-          verified: false,
-          error: 'Your email is not verified yet. Open the link in your inbox, then try again.',
-        };
-      }
-      const sessionRes = await exchangeFirebaseSession(status.idToken, status.name);
-      if (!sessionRes.ok) {
-        return { ok: false, verified: false, error: sessionRes.error };
-      }
-      showToast('Email verified! Welcome to VD Player', 'success');
-      return { ok: true, verified: true };
-    } catch (err) {
-      return { ok: false, verified: false, error: formatFirebaseAuthError(err) };
-    } finally {
-      setAuthBusy(false);
+    if (verificationCheckInFlightRef.current) {
+      return verificationCheckInFlightRef.current;
     }
+    const run = (async () => {
+      setAuthBusy(true);
+      try {
+        const status = await checkFirebaseEmailVerified();
+        if (!status.verified || !status.idToken) {
+          return {
+            ok: true,
+            verified: false,
+            error: 'Your email is not verified yet. Open the link in your inbox, then try again.',
+          };
+        }
+        const sessionRes = await exchangeFirebaseSession(status.idToken, status.name);
+        if (!sessionRes.ok) {
+          return { ok: false, verified: false, error: sessionRes.error };
+        }
+        setGmailAuthorizedNotice({ ok: true, email: status.email || '', accountReady: true });
+        showToast('Gmail Authorized! Welcome to VD Player', 'success');
+        return { ok: true, verified: true };
+      } catch (err) {
+        return { ok: false, verified: false, error: formatFirebaseAuthError(err) };
+      } finally {
+        setAuthBusy(false);
+        verificationCheckInFlightRef.current = null;
+      }
+    })();
+    verificationCheckInFlightRef.current = run;
+    return run;
   }, [exchangeFirebaseSession, showToast]);
+
+  // Automatically re-check verification status on focus, visibility change, and 5s interval
+  useEffect(() => {
+    if (!pendingVerificationEmail) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const handleVerificationCheck = async () => {
+      if (cancelled || verificationCheckInFlightRef.current || document.visibilityState === 'hidden') {
+        return;
+      }
+      if (!firebaseAuth.currentUser) return;
+      attempts += 1;
+      try {
+        const res = await checkEmailVerificationStatus();
+        if (!res.ok && res.error?.toLowerCase().includes('too many')) {
+          cancelled = true;
+        }
+      } catch (err) {
+        if (getFirebaseErrorCode(err) === 'auth/too-many-requests') {
+          cancelled = true;
+        }
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (attempts >= 60) {
+        window.clearInterval(intervalId);
+        return;
+      }
+      void handleVerificationCheck();
+    }, 5000);
+
+    window.addEventListener('focus', handleVerificationCheck);
+    document.addEventListener('visibilitychange', handleVerificationCheck);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleVerificationCheck);
+      document.removeEventListener('visibilitychange', handleVerificationCheck);
+    };
+  }, [pendingVerificationEmail, checkEmailVerificationStatus]);
 
   const cancelPendingVerification = useCallback(async () => {
     setPendingVerificationEmail(null);
@@ -2474,7 +2699,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     async (
       email: string,
       password: string
-    ): Promise<{ ok: boolean; verificationRequired?: boolean; error?: string }> => {
+    ): Promise<{ ok: boolean; verificationRequired?: boolean; error?: string; errorCode?: string }> => {
       setAuthBusy(true);
       try {
         const fbRes = await signInWithFirebaseEmail(email, password);
@@ -2497,7 +2722,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         showToast(`Signed in as ${fbRes.user.displayName || email}`, 'success');
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: formatFirebaseAuthError(err) };
+        return {
+          ok: false,
+          error: formatFirebaseAuthError(err),
+          errorCode: getFirebaseErrorCode(err),
+        };
       } finally {
         setAuthBusy(false);
       }
@@ -2613,6 +2842,91 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [buildAuthHeaders, showToast]
   );
 
+  const updateAccountName = useCallback(
+    async (newName: string): Promise<{ ok: boolean; error?: string }> => {
+      const cleanName = newName.trim();
+      if (cleanName.length < 2 || cleanName.length > 80) {
+        return { ok: false, error: 'Display name must be between 2 and 80 characters.' };
+      }
+      setAuthBusy(true);
+      try {
+        if (firebaseAuth.currentUser) {
+          await updateFirebaseDisplayName(cleanName);
+          await updateFirestoreProfileName(firebaseAuth.currentUser.uid, cleanName);
+        }
+        const res = await fetch('/api/account/profile', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: buildAuthHeaders(),
+          body: JSON.stringify({ name: cleanName }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return { ok: false, error: data.error || 'Could not update display name.' };
+        }
+        const nextProfile: UserProfile = {
+          ...profileRef.current,
+          name: data.user?.name || cleanName,
+        };
+        setProfile(nextProfile);
+        await dbService.saveUserProfile(nextProfile);
+        showToast('Display name updated', 'success');
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: formatFirebaseAuthError(err) };
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [buildAuthHeaders, showToast]
+  );
+
+  const verifyPlayEntitlements = useCallback(async (): Promise<{
+    supported: boolean;
+    activeSku?: string;
+  }> => {
+    const res = await listActivePlayPurchases();
+    if (!res.supported) {
+      return { supported: false };
+    }
+    const firstPurchase = res.purchases[0];
+    if (firstPurchase) {
+      const nextProfile: UserProfile = {
+        ...profileRef.current,
+        plan: 'pro',
+        activeSubscriptionSku: firstPurchase.itemId,
+      };
+      setProfile(nextProfile);
+      await dbService.saveUserProfile(nextProfile);
+      if (firebaseAuth.currentUser?.emailVerified) {
+        updateFirestoreProfilePlan(
+          firebaseAuth.currentUser.uid,
+          'pro',
+          firstPurchase.itemId
+        ).catch(() => {});
+      }
+      return { supported: true, activeSku: firstPurchase.itemId };
+    }
+    if (profileRef.current.plan === 'pro') {
+      const downgraded: UserProfile = {
+        ...profileRef.current,
+        plan: 'free',
+        activeSubscriptionSku: undefined,
+      };
+      setProfile(downgraded);
+      await dbService.saveUserProfile(downgraded);
+      if (firebaseAuth.currentUser?.emailVerified) {
+        updateFirestoreProfilePlan(firebaseAuth.currentUser.uid, 'free').catch(() => {});
+      }
+    }
+    return { supported: true };
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    verifyPlayEntitlements().catch(() => {});
+  }, [isHydrated, verifyPlayEntitlements]);
+
   const signOut = useCallback(async () => {
     try {
       await fetch('/api/auth/signout', {
@@ -2625,8 +2939,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     setAuthToken(null);
     await clearGoogleSession();
-    setProfile(DEFAULT_PROFILE);
-    await dbService.saveUserProfile(DEFAULT_PROFILE);
+    const signedOutProfile: UserProfile = {
+      ...DEFAULT_PROFILE,
+      plan: profileRef.current.plan,
+      activeSubscriptionSku: profileRef.current.activeSubscriptionSku,
+    };
+    setProfile(signedOutProfile);
+    await dbService.saveUserProfile(signedOutProfile);
     showToast('Signed out', 'info');
   }, [buildAuthHeaders, showToast]);
 
@@ -2642,6 +2961,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           playlists,
           favoriteIds,
           history,
+          bookmarks,
+          streamHistory,
           preferences,
         }),
       });
@@ -2656,13 +2977,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       };
       setProfile(nextProfile);
       await dbService.saveUserProfile(nextProfile);
-      showToast('Playlists, favorites & preferences synced to account', 'success');
+      if (firebaseAuth.currentUser?.emailVerified) {
+        updateFirestoreLastSynced(firebaseAuth.currentUser.uid).catch(() => {});
+      }
+      showToast('Playlists, favorites, bookmarks & preferences synced', 'success');
     } catch {
       showToast('Network error syncing account data', 'error');
     } finally {
       setAuthBusy(false);
     }
-  }, [videos, playlists, history, preferences, profile, buildAuthHeaders, showToast]);
+  }, [videos, playlists, history, bookmarks, streamHistory, preferences, profile, buildAuthHeaders, showToast]);
 
   const restoreAccountData = useCallback(async () => {
     setAuthBusy(true);
@@ -2683,6 +3007,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const sync = data.syncData as {
         playlists?: Playlist[];
         favoriteIds?: string[];
+        history?: PlaybackHistoryItem[];
+        bookmarks?: BookmarkItem[];
+        streamHistory?: StreamHistoryItem[];
         preferences?: Partial<UserPreferences>;
       };
       if (Array.isArray(sync.playlists) && sync.playlists.length > 0) {
@@ -2706,10 +3033,44 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       }
+      if (Array.isArray(sync.history) && sync.history.length > 0) {
+        for (const h of sync.history) {
+          await dbService.saveHistoryItem(h);
+        }
+        setHistory((prev) => {
+          const map = new Map(prev.map((h) => [h.id, h]));
+          for (const h of sync.history!) map.set(h.id, h);
+          return Array.from(map.values())
+            .sort((a, b) => b.playedAt - a.playedAt)
+            .slice(0, 60);
+        });
+      }
+      if (Array.isArray(sync.bookmarks) && sync.bookmarks.length > 0) {
+        for (const bm of sync.bookmarks) {
+          await dbService.saveBookmark(bm);
+        }
+        setBookmarks((prev) => {
+          const map = new Map(prev.map((b) => [b.id, b]));
+          for (const bm of sync.bookmarks!) map.set(bm.id, bm);
+          return Array.from(map.values());
+        });
+      }
+      if (Array.isArray(sync.streamHistory) && sync.streamHistory.length > 0) {
+        for (const sh of sync.streamHistory) {
+          await dbService.saveStreamHistory(sh);
+        }
+        setStreamHistory((prev) => {
+          const map = new Map(prev.map((s) => [s.id, s]));
+          for (const sh of sync.streamHistory!) map.set(sh.id, sh);
+          return Array.from(map.values())
+            .sort((a, b) => b.playedAt - a.playedAt)
+            .slice(0, 30);
+        });
+      }
       if (sync.preferences) {
         await updatePreferences(sync.preferences);
       }
-      showToast('Synced playlists & preferences restored', 'success');
+      showToast('Synced playlists, history, bookmarks & preferences restored', 'success');
     } catch {
       showToast('Network error restoring account backup', 'error');
     } finally {
@@ -2723,7 +3084,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       try {
         let idToken: string | undefined;
         if (firebaseAuth.currentUser) {
-          const delRes = await deleteFirebaseAccountWithPassword(password);
+          const delRes = await deleteFirebaseAccountWithPassword(password, async (uid) => {
+            await deleteFirestoreUserProfile(uid);
+          });
           idToken = delRes.idToken;
         }
         const res = await fetch('/api/account', {
@@ -2758,6 +3121,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setLaunchStage,
       route,
       setRoute,
+      pendingFolderId,
+      setPendingFolderId,
       searchQuery,
       setSearchQuery,
       videos,
@@ -2851,6 +3216,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       exportLibraryBackupJson,
       authBusy,
       pendingVerificationEmail,
+      gmailAuthorizedNotice,
+      dismissGmailAuthorizedNotice,
       signUp,
       resendVerificationEmail,
       checkEmailVerificationStatus,
@@ -2860,6 +3227,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sendPasswordReset,
       resetPasswordWithRecovery,
       changeAccountPassword,
+      updateAccountName,
+      verifyPlayEntitlements,
       signOut,
       syncAccountData,
       restoreAccountData,
@@ -2873,6 +3242,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       isHydrated,
       launchStage,
       route,
+      pendingFolderId,
       searchQuery,
       videos,
       folders,
@@ -2964,6 +3334,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       exportLibraryBackupJson,
       authBusy,
       pendingVerificationEmail,
+      gmailAuthorizedNotice,
+      dismissGmailAuthorizedNotice,
       signUp,
       resendVerificationEmail,
       checkEmailVerificationStatus,
@@ -2973,6 +3345,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sendPasswordReset,
       resetPasswordWithRecovery,
       changeAccountPassword,
+      updateAccountName,
+      verifyPlayEntitlements,
       signOut,
       syncAccountData,
       restoreAccountData,

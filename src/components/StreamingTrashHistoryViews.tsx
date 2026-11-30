@@ -16,6 +16,7 @@ import {
   formatRelativeDate,
   getDaysRemaining,
 } from '../utils/formatters';
+import { ConfirmModal } from './ActionModals';
 
 const OPEN_TEST_STREAMS = [
   {
@@ -96,7 +97,7 @@ export const StreamingView: React.FC = () => {
 
       <form
         onSubmit={handlePlay}
-        className="p-6 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 space-y-4"
+        className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 space-y-4"
       >
         <div className="grid sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
@@ -129,7 +130,7 @@ export const StreamingView: React.FC = () => {
           </p>
           <button
             type="submit"
-            className="min-h-[42px] px-6 py-2 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-2"
+            className="w-full sm:w-auto justify-center min-h-[42px] px-6 py-2 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-2"
           >
             <Play className="w-4 h-4 fill-white" />
             Play Stream
@@ -137,7 +138,7 @@ export const StreamingView: React.FC = () => {
         </div>
       </form>
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         <div className="p-5 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8">
           <h2 className="font-display text-base font-bold mb-3">Open Reference Streams</h2>
           <div className="space-y-2.5">
@@ -245,17 +246,17 @@ export const HistoryView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Filter history..."
-            className="h-10 px-3.5 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-xs outline-none"
+            className="flex-1 sm:flex-initial min-w-0 h-10 px-3.5 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-xs outline-none"
           />
           {history.length > 0 && (
             <button
               onClick={clearAllHistory}
-              className="min-h-[40px] px-4 py-2 rounded-xl border border-rose-500/30 text-rose-500 text-xs font-semibold"
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-rose-500/30 text-rose-500 text-xs font-semibold shrink-0"
             >
               Clear All History
             </button>
@@ -287,9 +288,9 @@ export const HistoryView: React.FC = () => {
                     if (linked) playVideo(linked, videos);
                     else if (item.streamUrl) playStreamUrl(item.streamUrl, item.title);
                   }}
-                  className="flex items-center gap-3.5 min-w-0 flex-1 text-left"
+                  className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1 text-left"
                 >
-                  <div className="relative w-28 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
+                  <div className="relative w-20 sm:w-28 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
                     {item.thumbnailDataUrl ? (
                       <img
                         src={item.thumbnailDataUrl}
@@ -334,6 +335,8 @@ export const HistoryView: React.FC = () => {
 
 export const TrashView: React.FC = () => {
   const { trash, restoreFromTrash, permanentlyDeleteTrash, emptyTrash } = usePlayer();
+  const [confirmEmptyOpen, setConfirmEmptyOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   return (
     <div className="space-y-6">
@@ -354,11 +357,7 @@ export const TrashView: React.FC = () => {
               <RotateCcw className="w-3.5 h-3.5" /> Restore All
             </button>
             <button
-              onClick={() => {
-                if (window.confirm('Permanently delete all videos in Trash? This cannot be undone.')) {
-                  emptyTrash();
-                }
-              }}
+              onClick={() => setConfirmEmptyOpen(true)}
               className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" /> Empty Trash
@@ -382,8 +381,8 @@ export const TrashView: React.FC = () => {
               key={item.id}
               className="p-3.5 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-24 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-20 sm:w-24 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
                   {item.video.thumbnailDataUrl && (
                     <img
                       src={item.video.thumbnailDataUrl}
@@ -393,16 +392,16 @@ export const TrashView: React.FC = () => {
                     />
                   )}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-sm truncate">{item.video.title}</p>
-                  <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums mt-0.5">
+                  <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums mt-0.5 truncate">
                     From /Device/{item.video.folderName} · {formatBytes(item.video.sizeBytes)} ·{' '}
                     {getDaysRemaining(item.expiresAt)}d left
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   onClick={() => restoreFromTrash([item.id])}
                   className="px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5 hover:border-[#5145E5]"
@@ -410,11 +409,7 @@ export const TrashView: React.FC = () => {
                   <RotateCcw className="w-3.5 h-3.5" /> Restore
                 </button>
                 <button
-                  onClick={() => {
-                    if (window.confirm(`Permanently delete "${item.video.title}"?`)) {
-                      permanentlyDeleteTrash([item.id]);
-                    }
-                  }}
+                  onClick={() => setDeleteTarget({ id: item.id, title: item.video.title })}
                   className="px-3.5 py-2 rounded-xl bg-rose-500/10 text-rose-500 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" /> Delete Forever
@@ -424,6 +419,32 @@ export const TrashView: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmEmptyOpen}
+        title="Empty Trash?"
+        description="Permanently delete all videos currently in Trash? This cannot be undone."
+        confirmLabel="Empty Trash"
+        onConfirm={async () => {
+          setConfirmEmptyOpen(false);
+          await emptyTrash();
+        }}
+        onCancel={() => setConfirmEmptyOpen(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete "${deleteTarget.title}" forever?` : 'Delete video'}
+        description="This permanently removes the video and its saved metadata from local storage."
+        confirmLabel="Delete Forever"
+        onConfirm={async () => {
+          if (deleteTarget) {
+            await permanentlyDeleteTrash([deleteTarget.id]);
+          }
+          setDeleteTarget(null);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

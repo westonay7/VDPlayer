@@ -12,7 +12,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   subtitle,
 }) => {
   return (
-    <div className="inline-flex items-center gap-3 shrink-0">
+    <div className="inline-flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
       <svg
         width={size}
         height={size}
@@ -36,12 +36,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <rect x="11" y="13.5" width="2.4" height="13" rx="1.2" fill="rgba(255,255,255,0.65)" />
       </svg>
       {showWordmark && (
-        <div className="flex flex-col leading-none">
-          <span className="font-display text-lg font-bold tracking-tight text-[#191A23] dark:text-white whitespace-nowrap">
+        <div className="flex flex-col leading-none min-w-0">
+          <span className="font-display text-base sm:text-lg font-bold tracking-tight text-[#191A23] dark:text-white whitespace-nowrap">
             VD Player
           </span>
           {subtitle && (
-            <span className="text-[11px] font-medium text-[#6E7080] dark:text-[#A8AAB8] mt-0.5 whitespace-nowrap">
+            <span className="hidden sm:block text-[11px] font-medium text-[#6E7080] dark:text-[#A8AAB8] mt-0.5 whitespace-nowrap">
               {subtitle}
             </span>
           )}

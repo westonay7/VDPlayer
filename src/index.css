@@ -24,6 +24,17 @@
     color: var(--vd-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input[type='range'],
+  input[type='checkbox'] {
+    accent-color: var(--vd-primary);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -38,6 +49,14 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom sleek scrollbar */
@@ -66,4 +85,5 @@
     transition-duration: 0.01ms !important;
   }
 }
+
 

@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   CloudUpload,
+  Crown,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   LogIn,
   LogOut,
   MailCheck,
+  Pencil,
   RefreshCw,
   Send,
   Trash2,
@@ -17,11 +21,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+import { FIREBASE_PROJECT_ID } from '../services/googleAuth';
 import { formatDateShort, formatRelativeDate } from '../utils/formatters';
 
 interface AuthAccountViewProps {
   initialTab?: 'signin' | 'signup' | 'reset';
   compactModal?: boolean;
+  allowGuestContinue?: boolean;
   onSuccessClose?: () => void;
 }
 
@@ -49,12 +55,19 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' })
 export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   initialTab = 'signin',
   compactModal = false,
+  allowGuestContinue = true,
   onSuccessClose,
 }) => {
   const {
     profile,
+    videos,
+    playlists,
+    bookmarks,
+    history,
     authBusy,
     pendingVerificationEmail,
+    gmailAuthorizedNotice,
+    dismissGmailAuthorizedNotice,
     signUp,
     resendVerificationEmail,
     checkEmailVerificationStatus,
@@ -63,6 +76,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     signInWithGoogle,
     sendPasswordReset,
     changeAccountPassword,
+    updateAccountName,
     signOut,
     syncAccountData,
     restoreAccountData,
@@ -77,10 +91,13 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [providerDisabledError, setProviderDisabledError] = useState(false);
   const [infoMsg, setInfoMsg] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
 
   // Profile management state
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
   const [showChangePw, setShowChangePw] = useState(false);
   const [curPw, setCurPw] = useState('');
   const [nextPw, setNextPw] = useState('');
@@ -92,6 +109,68 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => window.clearTimeout(t);
   }, [resendCooldown]);
+
+  useEffect(() => {
+    if (pendingVerificationEmail) {
+      setErrorMsg('');
+      setProviderDisabledError(false);
+      setInfoMsg('');
+    }
+  }, [pendingVerificationEmail]);
+
+  useEffect(() => {
+    if (gmailAuthorizedNotice?.ok && !profile.signedIn) {
+      setTab('signin');
+      if (gmailAuthorizedNotice.email) {
+        setEmail(gmailAuthorizedNotice.email);
+      }
+    }
+  }, [gmailAuthorizedNotice, profile.signedIn]);
+
+  // Dedicated "Gmail Authorized" confirmation screen once Firebase confirms verification
+  if (gmailAuthorizedNotice?.ok && gmailAuthorizedNotice.accountReady) {
+    return (
+      <div className={compactModal ? '' : 'max-w-md mx-auto py-6'}>
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-emerald-500/35 p-6 sm:p-8 shadow-sm space-y-5 text-center">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold tracking-wider text-emerald-600 dark:text-emerald-400">
+              GMAIL VERIFIED
+            </p>
+            <h1 className="font-display text-2xl font-bold">Gmail Authorized</h1>
+            <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
+              {gmailAuthorizedNotice.email ? (
+                <>
+                  <span className="font-semibold text-[#191A23] dark:text-white">
+                    {gmailAuthorizedNotice.email}
+                  </span>{' '}
+                  has been verified. Your VD Player account is authorized and synced to Cloud
+                  Firestore.
+                </>
+              ) : (
+                'Your Gmail address has been verified. Your VD Player account is authorized and ready.'
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              dismissGmailAuthorizedNotice();
+              onSuccessClose?.();
+            }}
+            className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            Continue to VD Player Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Dedicated "Verification Sent" Screen immediately after registration or unverified sign-in
   if (pendingVerificationEmail) {
@@ -109,7 +188,8 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
               <span className="font-semibold text-[#191A23] dark:text-white">
                 {pendingVerificationEmail}
               </span>
-              . Open the link in your inbox, then verify below to finish signing in.
+              . Open the link in your Gmail inbox—this screen automatically detects verification
+              and authorizes your account.
             </p>
           </div>
 
@@ -117,7 +197,10 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
             <p className="font-semibold text-[#191A23] dark:text-white">
               Didn&apos;t see the email yet?
             </p>
-            <p>Check your Gmail Promotions or Spam folder, then click Resend below if needed.</p>
+            <p>
+              Check your Gmail Promotions or Spam folder, then click Resend below if needed. After
+              clicking the link in Gmail, return here or tap &ldquo;I&apos;ve Verified My Email&rdquo;.
+            </p>
           </div>
 
           {errorMsg && <p className="text-xs text-rose-500 font-medium">{errorMsg}</p>}
@@ -138,8 +221,6 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
                     res.error ||
                       'Email not verified yet. Click the link in your inbox, then try again.'
                   );
-                } else {
-                  onSuccessClose?.();
                 }
               }}
               className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
@@ -208,23 +289,74 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div className="w-14 h-14 rounded-2xl bg-[#5145E5] text-white font-display text-lg font-bold flex items-center justify-center shrink-0">
               {initials || 'VD'}
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-lg font-bold truncate">{profile.name}</h2>
-                <span className="text-xs text-emerald-500 font-semibold inline-flex items-center gap-1">
-                  <UserCheck className="w-3.5 h-3.5" /> Active
-                </span>
-                {profile.gmailVerified && (
-                  <span className="text-xs text-[#5145E5] dark:text-[#766AF2] font-semibold inline-flex items-center gap-1">
-                    <MailCheck className="w-3.5 h-3.5" /> Verified Email
+              {editingName ? (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setErrorMsg('');
+                    const res = await updateAccountName(draftName);
+                    if (!res.ok) {
+                      setErrorMsg(res.error || 'Could not update display name.');
+                    } else {
+                      setEditingName(false);
+                    }
+                  }}
+                  className="flex flex-wrap items-center gap-2 mb-1"
+                >
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    minLength={2}
+                    maxLength={80}
+                    autoFocus
+                    className="h-9 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-[#5145E5] text-sm outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="h-9 px-3 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingName(false)}
+                    className="h-9 px-2.5 text-xs text-[#6E7080]"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-lg font-bold truncate">{profile.name}</h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftName(profile.name);
+                      setEditingName(true);
+                    }}
+                    aria-label="Edit display name"
+                    className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080] dark:text-[#A8AAB8]"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xs text-emerald-500 font-semibold inline-flex items-center gap-1">
+                    <UserCheck className="w-3.5 h-3.5" /> Active
                   </span>
-                )}
-              </div>
+                  {profile.gmailVerified && (
+                    <span className="text-xs text-[#5145E5] dark:text-[#766AF2] font-semibold inline-flex items-center gap-1">
+                      <MailCheck className="w-3.5 h-3.5" /> Verified Email
+                    </span>
+                  )}
+                </div>
+              )}
               <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] truncate">{profile.email}</p>
               <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums mt-1">
                 {profile.createdAt ? `Member since ${formatDateShort(profile.createdAt)}` : 'Signed in'}
@@ -242,14 +374,42 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
           </button>
         </div>
 
+        {/* Subscription Tier */}
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Crown className="w-5 h-5 text-[#5145E5] dark:text-[#766AF2] shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-display text-base font-bold">
+                {profile.plan === 'pro' ? 'VD Player Pro Subscription' : 'Free Edition'}
+              </h3>
+              <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
+                {profile.plan === 'pro'
+                  ? `Active Play Store SKU: ${profile.activeSubscriptionSku || 'pro'}`
+                  : 'Upgrade via Google Play Billing inside Android TWA builds or review Pro features.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRoute('premium')}
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-[#5145E5]/30 text-[#5145E5] dark:text-[#766AF2] hover:bg-[#5145E5]/10 text-xs font-semibold shrink-0"
+          >
+            {profile.plan === 'pro' ? 'Manage Subscription' : 'View Pro Plans'}
+          </button>
+        </div>
+
         {/* Optional Cloud Sync */}
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-6 space-y-4">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 space-y-4">
           <div>
             <h3 className="font-display text-base font-bold">Optional Account Sync</h3>
             <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-1 leading-relaxed">
-              Back up your playlists, favorite video markers, playback history, and player
-              preferences to your account. Encrypted Private Folder videos always stay strictly on
-              your device.
+              Back up your playlists, favorite markers, playback history, bookmarks, stream URLs, and
+              player preferences to your account. Encrypted Private Folder videos always stay strictly
+              on your device.
+            </p>
+            <p className="text-xs font-mono-nums text-[#191A23] dark:text-white mt-2">
+              {playlists.length} playlists · {videos.filter((v) => v.isFavorite).length} favorites ·{' '}
+              {bookmarks.length} bookmarks · {history.length} history entries
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -263,7 +423,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
               ) : (
                 <CloudUpload className="w-4 h-4" />
               )}
-              Sync Playlists & Preferences
+              Sync Playlists &amp; Preferences
             </button>
             <button
               onClick={restoreAccountData}
@@ -276,7 +436,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
         </div>
 
         {/* Security & Password */}
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-6 space-y-4">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-base font-bold">Account Security</h3>
@@ -284,7 +444,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
                 Update your password or permanently remove your account.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => {
                   setShowChangePw((s) => !s);
@@ -370,12 +530,12 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
                 value={deletePw}
                 onChange={(e) => setDeletePw(e.target.value)}
                 placeholder="Confirm password to permanently delete account"
-                className="flex-1 min-w-[220px] h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-rose-500/30 text-xs"
+                className="w-full sm:w-auto sm:flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-rose-500/30 text-xs"
               />
               <button
                 type="submit"
                 disabled={authBusy}
-                className="h-10 px-4 rounded-xl bg-rose-600 text-white text-xs font-semibold"
+                className="w-full sm:w-auto h-10 px-4 rounded-xl bg-rose-600 text-white text-xs font-semibold"
               >
                 Confirm Permanent Delete
               </button>
@@ -391,6 +551,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   // Handlers for Sign In / Sign Up / Reset Password
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    setProviderDisabledError(false);
     setInfoMsg('');
     const res = await signInWithGoogle();
     if (res.ok) {
@@ -404,6 +565,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setProviderDisabledError(false);
     setInfoMsg('');
     if (!email.trim() || !password) {
       setErrorMsg('Please enter your email and password.');
@@ -413,6 +575,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     if (!res.ok) {
       if (!res.verificationRequired) {
         setErrorMsg(res.error || 'Invalid credentials.');
+        setProviderDisabledError(res.errorCode === 'auth/operation-not-allowed');
       }
       setPassword('');
     } else {
@@ -424,6 +587,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setProviderDisabledError(false);
     setInfoMsg('');
     if (name.trim().length < 2) {
       setErrorMsg('Please enter your full name (at least 2 characters).');
@@ -444,6 +608,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     const res = await signUp(name, email, password);
     if (!res.ok) {
       setErrorMsg(res.error || 'Unable to create account.');
+      setProviderDisabledError(res.errorCode === 'auth/operation-not-allowed');
     } else {
       setPassword('');
       setConfirmPassword('');
@@ -454,6 +619,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setProviderDisabledError(false);
     setInfoMsg('');
     if (!email.includes('@')) {
       setErrorMsg('Enter the email address for your account.');
@@ -467,9 +633,50 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     }
   };
 
+  const firebaseProvidersUrl = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/authentication/providers`;
+
   return (
-    <div className={compactModal ? '' : 'max-w-md mx-auto py-6'}>
-      <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-6 sm:p-8 shadow-sm">
+    <div className={compactModal ? '' : 'max-w-md mx-auto py-4 sm:py-6'}>
+      <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-5 sm:p-8 shadow-sm">
+        {gmailAuthorizedNotice && (
+          <div
+            className={`mb-5 p-3.5 rounded-xl border text-xs space-y-1.5 ${
+              gmailAuthorizedNotice.ok
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                {gmailAuthorizedNotice.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <p className="font-semibold">
+                    {gmailAuthorizedNotice.ok
+                      ? 'Gmail Authorized'
+                      : 'Verification Link Issue'}
+                  </p>
+                  <p className="mt-0.5 leading-relaxed">
+                    {gmailAuthorizedNotice.ok
+                      ? `${gmailAuthorizedNotice.email ? `${gmailAuthorizedNotice.email} is verified. ` : ''}Your VD Player account is authorized—sign in below to open your dashboard.`
+                      : gmailAuthorizedNotice.error}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={dismissGmailAuthorizedNotice}
+                className="text-[11px] font-semibold underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="mb-6">
           <h1 className="font-display text-2xl font-bold">
             {tab === 'signin'
@@ -604,7 +811,25 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
                 </div>
               </div>
 
-              {errorMsg && <p className="text-xs text-rose-500 font-medium">{errorMsg}</p>}
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="font-medium leading-relaxed">{errorMsg}</span>
+                  </div>
+                  {providerDisabledError && (
+                    <a
+                      href={firebaseProvidersUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-semibold text-[#5145E5] dark:text-[#766AF2] hover:underline"
+                    >
+                      Enable Email/Password in Firebase Console
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -687,7 +912,32 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
                 />
               </div>
 
-              {errorMsg && <p className="text-xs text-rose-500 font-medium">{errorMsg}</p>}
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-300 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="font-medium leading-relaxed">{errorMsg}</span>
+                  </div>
+                  {providerDisabledError && (
+                    <div className="pt-1 space-y-1.5 text-[11px] text-[#191A23] dark:text-[#E2E4EC]">
+                      <p>
+                        Open Firebase Console → <strong>Authentication → Sign-in method</strong>,
+                        enable <strong>Email/Password</strong>, then click Create Account again (or
+                        use <strong>Sign in with Google</strong> below).
+                      </p>
+                      <a
+                        href={firebaseProvidersUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-semibold text-[#5145E5] dark:text-[#766AF2] hover:underline"
+                      >
+                        Open Firebase Sign-in Providers
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 type="submit"
@@ -744,7 +994,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
           </form>
         )}
 
-        {!compactModal && (
+        {!compactModal && allowGuestContinue && (
           <div className="mt-5 pt-4 border-t border-black/6 dark:border-white/6 text-center">
             <button
               type="button"

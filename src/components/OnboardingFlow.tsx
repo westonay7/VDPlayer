@@ -79,6 +79,8 @@ export const OnboardingFlow: React.FC = () => {
     videos,
     updatePreferences,
     profile,
+    pendingVerificationEmail,
+    gmailAuthorizedNotice,
     showToast,
   } = usePlayer();
 
@@ -99,6 +101,12 @@ export const OnboardingFlow: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const cancelledRef = useRef(false);
+
+  useEffect(() => {
+    if ((pendingVerificationEmail || gmailAuthorizedNotice) && launchStage === 'welcome') {
+      setShowAuthModal(true);
+    }
+  }, [pendingVerificationEmail, gmailAuthorizedNotice, launchStage]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -231,28 +239,28 @@ export const OnboardingFlow: React.FC = () => {
 
   if (launchStage === 'welcome') {
     return (
-      <div className="min-h-screen bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-6 lg:p-12">
-        <header className="max-w-6xl w-full mx-auto flex items-center justify-between gap-4">
+      <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-4 sm:p-6 lg:p-12">
+        <header className="max-w-6xl w-full mx-auto flex items-center justify-between gap-2 sm:gap-4">
           <BrandLogo subtitle="Premium Video Player" />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <button
               onClick={() => setShowPrivacyModal(true)}
-              className="text-sm font-medium text-[#6E7080] dark:text-[#A8AAB8] hover:text-[#5145E5] dark:hover:text-[#766AF2] transition-colors whitespace-nowrap"
+              className="px-2 py-1 text-xs sm:text-sm font-medium text-[#6E7080] dark:text-[#A8AAB8] hover:text-[#5145E5] dark:hover:text-[#766AF2] transition-colors whitespace-nowrap"
             >
               Privacy Policy
             </button>
             <button
               onClick={() => setShowAuthModal(true)}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+              className="min-h-[40px] px-3 sm:px-4 py-2 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors max-w-[140px] sm:max-w-none"
             >
               {profile.signedIn ? (
                 <>
-                  <UserCheck className="w-4 h-4 text-emerald-500" />
-                  <span>{profile.name}</span>
+                  <UserCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span className="truncate">{profile.name}</span>
                 </>
               ) : (
                 <>
-                  <LogIn className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2]" />
+                  <LogIn className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2] shrink-0" />
                   <span>Sign In</span>
                 </>
               )}
@@ -260,38 +268,38 @@ export const OnboardingFlow: React.FC = () => {
           </div>
         </header>
 
-        <main className="max-w-6xl w-full mx-auto my-8 grid lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="text-xs font-semibold tracking-wider text-[#5145E5] dark:text-[#766AF2] mb-3">
+        <main className="max-w-6xl w-full mx-auto my-5 sm:my-8 grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-12 items-stretch">
+          <div className="md:col-span-6 flex flex-col justify-center">
+            <p className="text-xs font-semibold tracking-wider text-[#5145E5] dark:text-[#766AF2] mb-2.5 sm:mb-3">
               LOCAL MEDIA · STREAMING · PRIVATE VAULT
             </p>
-            <h1 className="font-display text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-balance">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight text-balance">
               Your Videos. Your Experience.
             </h1>
-            <p className="mt-4 text-base text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed max-w-xl">
+            <p className="mt-3 sm:mt-4 text-sm sm:text-base text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed max-w-xl">
               VD Player delivers cinema-grade local and network video playback with a real-time
               5-band Web Audio Equalizer, synchronized subtitles, Picture-in-Picture, and an
               AES-GCM encrypted Private Folder.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3.5">
               <button
                 onClick={() => setLaunchStage('onboarding')}
-                className="min-h-[48px] px-7 py-3 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white font-semibold text-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                className="min-h-[46px] sm:min-h-[48px] px-6 sm:px-7 py-3 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 Get Started
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 onClick={() => handleScanLocalAndSamples(true)}
-                className="min-h-[48px] px-6 py-3 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-sm font-semibold transition-colors whitespace-nowrap"
+                className="min-h-[46px] sm:min-h-[48px] px-5 sm:px-6 py-3 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-sm font-semibold transition-colors whitespace-nowrap text-center"
               >
                 Quick Start with Sample Library
               </button>
               {!profile.signedIn && (
                 <button
                   onClick={() => setShowAuthModal(true)}
-                  className="min-h-[48px] px-5 py-3 rounded-xl border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-sm font-medium text-[#191A23] dark:text-white inline-flex items-center gap-2 whitespace-nowrap transition-colors"
+                  className="min-h-[46px] sm:min-h-[48px] px-5 py-3 rounded-xl border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-sm font-medium text-[#191A23] dark:text-white inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
                 >
                   <LogIn className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2]" />
                   Sign In / Create Account
@@ -300,8 +308,8 @@ export const OnboardingFlow: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="relative h-64 sm:h-80 lg:h-full min-h-[320px] rounded-2xl overflow-hidden bg-[#1B1D26] border border-black/10 dark:border-white/10">
+          <div className="md:col-span-6">
+            <div className="relative h-48 sm:h-72 md:h-full min-h-[200px] sm:min-h-[300px] rounded-2xl overflow-hidden bg-[#1B1D26] border border-black/10 dark:border-white/10">
               <img
                 src="/src/assets/images/welcome_cinema_hero_1795891224208.jpg"
                 alt="VD Player minimalist architectural screening studio"
@@ -309,9 +317,9 @@ export const OnboardingFlow: React.FC = () => {
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#111218]/90 via-[#111218]/20 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 text-white">
+              <div className="absolute bottom-4 sm:bottom-5 left-4 sm:left-5 right-4 sm:right-5 text-white">
                 <p className="text-xs text-[#A8AAB8]">Engineered for privacy & control</p>
-                <p className="font-display text-lg font-semibold mt-0.5">
+                <p className="font-display text-base sm:text-lg font-semibold mt-0.5">
                   Offline-first playback with zero tracking
                 </p>
               </div>
@@ -319,7 +327,7 @@ export const OnboardingFlow: React.FC = () => {
           </div>
         </main>
 
-        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#6E7080] dark:text-[#A8AAB8]">
+        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-xs text-[#6E7080] dark:text-[#A8AAB8]">
           <span>VD Player · Web & Progressive Media Edition</span>
           <button
             onClick={() => completeOnboarding()}
@@ -331,7 +339,7 @@ export const OnboardingFlow: React.FC = () => {
 
         {showPrivacyModal && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-lg w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6">
+            <div className="max-w-lg w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-display text-lg font-bold">VD Player Privacy Commitment</h2>
                 <button
@@ -382,7 +390,12 @@ export const OnboardingFlow: React.FC = () => {
               </button>
               <AuthAccountView
                 compactModal
-                onSuccessClose={() => setShowAuthModal(false)}
+                onSuccessClose={() => {
+                  setShowAuthModal(false);
+                  if (profile.signedIn && profile.gmailVerified) {
+                    completeOnboarding();
+                  }
+                }}
               />
             </div>
           </div>
@@ -395,8 +408,8 @@ export const OnboardingFlow: React.FC = () => {
     const slide = SLIDES[slideIndex];
     const SlideIcon = slide.icon;
     return (
-      <div className="min-h-screen bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-6 lg:p-12">
-        <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
+      <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-4 sm:p-6 lg:p-12">
+        <header className="max-w-5xl w-full mx-auto flex items-center justify-between gap-2">
           <BrandLogo />
           <button
             onClick={() => setLaunchStage('permissions')}
@@ -406,9 +419,9 @@ export const OnboardingFlow: React.FC = () => {
           </button>
         </header>
 
-        <main className="max-w-5xl w-full mx-auto my-8 grid lg:grid-cols-12 gap-8 items-stretch">
-          <div className="lg:col-span-6">
-            <div className="h-64 sm:h-80 lg:h-full min-h-[300px] rounded-2xl overflow-hidden bg-[#1B1D26] border border-black/10 dark:border-white/10 relative">
+        <main className="max-w-5xl w-full mx-auto my-5 sm:my-8 grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+          <div className="md:col-span-6">
+            <div className="h-48 sm:h-72 md:h-full min-h-[200px] sm:min-h-[300px] rounded-2xl overflow-hidden bg-[#1B1D26] border border-black/10 dark:border-white/10 relative">
               <img
                 src={slide.image}
                 alt={slide.title}
@@ -425,8 +438,8 @@ export const OnboardingFlow: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-6 flex flex-col justify-center">
-            <h2 className="font-display text-3xl font-bold tracking-tight text-balance">
+          <div className="md:col-span-6 flex flex-col justify-center">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-balance">
               {slide.title}
             </h2>
             <ul className="mt-6 space-y-4">
@@ -490,8 +503,8 @@ export const OnboardingFlow: React.FC = () => {
 
   if (launchStage === 'permissions') {
     return (
-      <div className="min-h-screen bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-6 lg:p-12">
-        <header className="max-w-4xl w-full mx-auto flex items-center justify-between">
+      <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-4 sm:p-6 lg:p-12">
+        <header className="max-w-4xl w-full mx-auto flex items-center justify-between gap-2">
           <BrandLogo />
           <button
             onClick={() => setLaunchStage('onboarding')}
@@ -501,8 +514,8 @@ export const OnboardingFlow: React.FC = () => {
           </button>
         </header>
 
-        <main className="max-w-4xl w-full mx-auto my-8">
-          <h1 className="font-display text-3xl font-bold tracking-tight">
+        <main className="max-w-4xl w-full mx-auto my-5 sm:my-8">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
             Media Access & Permissions
           </h1>
           <p className="mt-2 text-sm text-[#6E7080] dark:text-[#A8AAB8] max-w-2xl">
@@ -565,10 +578,10 @@ export const OnboardingFlow: React.FC = () => {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 <button
                   onClick={handleConnectDeviceAccess}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
                 >
                   {mediaAccessStatus === 'denied' ? (
                     <RefreshCw className="w-4 h-4" />
@@ -579,7 +592,7 @@ export const OnboardingFlow: React.FC = () => {
                 </button>
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
+                  className="flex-1 sm:flex-initial justify-center min-h-[44px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
                 >
                   <Upload className="w-4 h-4" />
                   Pick Files
@@ -645,7 +658,7 @@ export const OnboardingFlow: React.FC = () => {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 {notifStatus === 'denied' && (
                   <button
                     onClick={() => setShowPermissionHelp(true)}
@@ -657,17 +670,17 @@ export const OnboardingFlow: React.FC = () => {
                 )}
                 <button
                   onClick={handleRequestNotifications}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold whitespace-nowrap"
                 >
                   {notifStatus === 'granted' ? 'Allowed' : notifStatus === 'denied' ? 'Retry' : 'Allow Alerts'}
                 </button>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Wifi className={`w-4 h-4 ${isOnline ? 'text-emerald-500' : 'text-amber-500'}`} />
-                <div>
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <Wifi className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${isOnline ? 'text-emerald-500' : 'text-amber-500'}`} />
+                <div className="min-w-0">
                   <p className="text-sm font-semibold">Network & Casting Connectivity</p>
                   <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">
                     {isOnline
@@ -677,7 +690,7 @@ export const OnboardingFlow: React.FC = () => {
                 </div>
               </div>
               <span
-                className={`text-xs font-semibold px-2.5 py-1 rounded-lg ${
+                className={`text-xs font-semibold px-2.5 py-1 rounded-lg self-start sm:self-auto shrink-0 ${
                   isOnline ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'
                 }`}
               >
@@ -686,16 +699,16 @@ export const OnboardingFlow: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="mt-8 flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-3 sm:gap-4">
             <button
               onClick={() => completeOnboarding()}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-sm font-medium"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-sm font-medium text-center"
             >
               Continue with Empty Library
             </button>
             <button
               onClick={() => handleScanLocalAndSamples(true)}
-              className="min-h-[48px] px-7 py-3 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center gap-2"
+              className="min-h-[48px] px-6 sm:px-7 py-3 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
               Scan & Initialize Sample HD Library
               <ArrowRight className="w-4 h-4" />
@@ -705,7 +718,7 @@ export const OnboardingFlow: React.FC = () => {
 
         {showPermissionHelp && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6">
+            <div className="max-w-md w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-display text-lg font-bold">Manage Browser Permissions</h2>
                 <button
@@ -743,8 +756,8 @@ export const OnboardingFlow: React.FC = () => {
 
   // Scanning Stage
   return (
-    <div className="min-h-screen bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-8 text-center">
+    <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex items-center justify-center p-4 sm:p-6">
+      <div className="max-w-md w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-5 sm:p-8 text-center">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center mb-5">
           {scanFinished && !isScanning ? (
             <CheckCircle2 className="w-7 h-7 text-emerald-500" />

@@ -3,6 +3,7 @@ import {
   Bell,
   Captions,
   Cast,
+  Crown,
   Download,
   HardDrive,
   Headphones,
@@ -21,6 +22,15 @@ import { usePlayer } from '../context/PlayerContext';
 import { AppRoute, AspectRatioMode, ThemeMode } from '../types/vdplayer';
 import { formatBytes } from '../utils/formatters';
 
+const ACCENT_SWATCHES = [
+  { label: 'Electric Indigo', hex: '#5145E5' },
+  { label: 'Royal Violet', hex: '#7C3AED' },
+  { label: 'Sky Blue', hex: '#0EA5E9' },
+  { label: 'Emerald', hex: '#10B981' },
+  { label: 'Crimson', hex: '#E11D48' },
+  { label: 'Amber', hex: '#F59E0B' },
+];
+
 export const SettingsView: React.FC = () => {
   const {
     preferences,
@@ -33,6 +43,7 @@ export const SettingsView: React.FC = () => {
     videos,
     storageEstimate,
     clearAllHistory,
+    clearStreamHistory,
     emptyTrash,
     setLaunchStage,
     setRoute,
@@ -90,8 +101,8 @@ export const SettingsView: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-3 flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
+        <div className="md:col-span-4 lg:col-span-3 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0">
           {categories.map((c) => {
             const Icon = c.icon;
             const active = activeCategory === c.id;
@@ -112,20 +123,20 @@ export const SettingsView: React.FC = () => {
           })}
         </div>
 
-        <div className="lg:col-span-9 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-6 space-y-5">
+        <div className="md:col-span-8 lg:col-span-9 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 space-y-5">
           {activeCategory === 'general' && (
             <>
               <h2 className="font-display text-lg font-bold">General Preferences</h2>
               <div className="space-y-4 text-sm">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="min-w-0">
                     <p className="font-medium">Application Language</p>
                     <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">Interface & menus</p>
                   </div>
                   <select
                     value={preferences.language}
                     onChange={(e) => updatePreferences({ language: e.target.value })}
-                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs max-w-full"
                   >
                     <option value="English">English</option>
                     <option value="Español">Español</option>
@@ -134,15 +145,15 @@ export const SettingsView: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="flex items-center justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="min-w-0">
                     <p className="font-medium">Default Home Screen</p>
                     <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">Initial screen on launch</p>
                   </div>
                   <select
                     value={preferences.defaultHomeRoute}
                     onChange={(e) => updatePreferences({ defaultHomeRoute: e.target.value as AppRoute })}
-                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs max-w-full"
                   >
                     <option value="home">Home Dashboard</option>
                     <option value="all-videos">All Videos</option>
@@ -179,15 +190,15 @@ export const SettingsView: React.FC = () => {
             <>
               <h2 className="font-display text-lg font-bold">Playback Preferences</h2>
               <div className="space-y-4 text-sm">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="min-w-0">
                     <p className="font-medium">Seek Interval</p>
                     <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">Double-tap & arrow skip seconds</p>
                   </div>
                   <select
                     value={preferences.seekIntervalSeconds}
                     onChange={(e) => updatePreferences({ seekIntervalSeconds: Number(e.target.value) })}
-                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs font-mono-nums"
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs font-mono-nums max-w-full"
                   >
                     <option value={5}>5 sec</option>
                     <option value={10}>10 sec</option>
@@ -196,8 +207,8 @@ export const SettingsView: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="flex items-center justify-between gap-4">
-                  <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="min-w-0">
                     <p className="font-medium">Default Aspect Ratio</p>
                   </div>
                   <select
@@ -205,13 +216,34 @@ export const SettingsView: React.FC = () => {
                     onChange={(e) =>
                       updatePreferences({ defaultAspectRatio: e.target.value as AspectRatioMode })
                     }
-                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs max-w-full"
                   >
                     <option value="fit">Fit to Screen</option>
                     <option value="fill">Fill / Crop</option>
                     <option value="stretch">Stretch</option>
                     <option value="16:9">16:9</option>
                     <option value="21:9">21:9</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <div className="min-w-0">
+                    <p className="font-medium">Auto-Hide Player Controls</p>
+                    <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">
+                      Seconds before HUD fades during playback
+                    </p>
+                  </div>
+                  <select
+                    value={preferences.autoHideControlsSeconds}
+                    onChange={(e) =>
+                      updatePreferences({ autoHideControlsSeconds: Number(e.target.value) })
+                    }
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs font-mono-nums max-w-full"
+                  >
+                    <option value={2}>2 sec</option>
+                    <option value={4}>4 sec</option>
+                    <option value={6}>6 sec</option>
+                    <option value={10}>10 sec</option>
                   </select>
                 </div>
 
@@ -273,7 +305,7 @@ export const SettingsView: React.FC = () => {
                     })
                   }
                 />
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <span className="font-medium">Preferred Subtitle Language</span>
                   <select
                     value={preferences.subtitleStyle.preferredLanguage}
@@ -282,7 +314,7 @@ export const SettingsView: React.FC = () => {
                         subtitleStyle: { ...preferences.subtitleStyle, preferredLanguage: e.target.value },
                       })
                     }
-                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+                    className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs max-w-full"
                   >
                     <option value="en">English (en)</option>
                     <option value="es">Spanish (es)</option>
@@ -375,6 +407,33 @@ export const SettingsView: React.FC = () => {
                 </div>
 
                 <div>
+                  <p className="font-medium mb-2">Accent Color</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ACCENT_SWATCHES.map((sw) => {
+                      const active = preferences.accentColor.toLowerCase() === sw.hex.toLowerCase();
+                      return (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          onClick={() => updatePreferences({ accentColor: sw.hex })}
+                          className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 ${
+                            active
+                              ? 'border-[#191A23] dark:border-white bg-black/5 dark:bg-white/5'
+                              : 'border-black/10 dark:border-white/10'
+                          }`}
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full shrink-0"
+                            style={{ backgroundColor: sw.hex }}
+                          />
+                          <span>{sw.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
                   <p className="font-medium mb-2">Default Library Layout</p>
                   <div className="grid grid-cols-2 gap-2 max-w-xs">
                     {(['grid', 'list'] as const).map((m) => (
@@ -402,10 +461,32 @@ export const SettingsView: React.FC = () => {
               <div className="space-y-4 text-sm">
                 <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
                   Private Folder media is encrypted locally using AES-GCM 256-bit keys and PBKDF2
-                  salted PIN verification. Manage your PIN, recovery key, and biometric passkey in
-                  the Private Folder view.
+                  salted PIN verification. Control local watch tracking, resume storage, and ad
+                  personalization below.
                 </p>
-                <div className="flex flex-wrap gap-2">
+
+                <ToggleRow
+                  label="Show Continue Watching History Rail"
+                  desc="Display partially watched videos on the Home Dashboard"
+                  checked={preferences.continueWatchingEnabled}
+                  onChange={(v) => updatePreferences({ continueWatchingEnabled: v })}
+                />
+
+                <ToggleRow
+                  label="Remember Resume Positions"
+                  desc="Save video playback timestamps locally in IndexedDB"
+                  checked={preferences.rememberPosition}
+                  onChange={(v) => updatePreferences({ rememberPosition: v })}
+                />
+
+                <ToggleRow
+                  label="Allow Personalized Ads (Free Tier)"
+                  desc="When off, any configured AdMob/AdSense unit serves strictly non-personalized ads (NPA)"
+                  checked={preferences.personalizedAdsConsent}
+                  onChange={(v) => updatePreferences({ personalizedAdsConsent: v })}
+                />
+
+                <div className="flex flex-wrap gap-2 pt-2">
                   <button
                     onClick={() => setRoute('private')}
                     className="px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
@@ -418,6 +499,12 @@ export const SettingsView: React.FC = () => {
                   >
                     Clear Playback History
                   </button>
+                  <button
+                    onClick={clearStreamHistory}
+                    className="px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold"
+                  >
+                    Clear Stream History
+                  </button>
                 </div>
               </div>
             </>
@@ -427,14 +514,14 @@ export const SettingsView: React.FC = () => {
             <>
               <h2 className="font-display text-lg font-bold">Storage & Scan Folders</h2>
               <div className="space-y-4 text-sm">
-                <div className="p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] flex items-center justify-between">
+                <div className="p-3.5 sm:p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] flex flex-wrap items-center justify-between gap-2">
                   <span>Indexed Library Size ({videos.length} files)</span>
                   <span className="font-mono-nums font-bold">
                     {formatBytes(videos.reduce((a, v) => a + v.sizeBytes, 0))}
                   </span>
                 </div>
                 {storageEstimate.quotaBytes > 0 && (
-                  <div className="p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] flex items-center justify-between">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] flex flex-wrap items-center justify-between gap-2">
                     <span>Browser IndexedDB Usage</span>
                     <span className="font-mono-nums font-bold">
                       {formatBytes(storageEstimate.usageBytes)} / {formatBytes(storageEstimate.quotaBytes)}
@@ -455,9 +542,9 @@ export const SettingsView: React.FC = () => {
                     {folders.map((fl) => (
                       <div
                         key={fl.id}
-                        className="px-3.5 py-2.5 rounded-xl border border-black/8 dark:border-white/8 flex items-center justify-between"
+                        className="px-3.5 py-2.5 rounded-xl border border-black/8 dark:border-white/8 flex items-center justify-between gap-3"
                       >
-                        <span className="text-xs font-medium">{fl.name}</span>
+                        <span className="text-xs font-medium truncate">{fl.name}</span>
                         <button
                           onClick={() => toggleFolderExcluded(fl.id)}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold ${
@@ -606,17 +693,28 @@ export const SettingsView: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/8 dark:border-white/8 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#5145E5]" />
-                    <p className="font-semibold text-sm">Free vs Optional Premium Architecture</p>
+                <div className="p-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/8 dark:border-white/8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#5145E5]" />
+                      <p className="font-semibold text-sm">
+                        {profile.plan === 'pro' ? 'VD Player Pro Active' : 'VD Player Free Edition'}
+                      </p>
+                    </div>
+                    <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
+                      All local playback, 5-band EQ, subtitle sync, and AES-GCM Private Vault
+                      encryption are included free. Upgrade via Google Play Billing inside Android
+                      TWA builds to go ad-free and manage subscriptions.
+                    </p>
                   </div>
-                  <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
-                    All local playback, 5-band EQ, subtitle sync, and AES-GCM Private Folder
-                    encryption are enabled in this edition with zero ads. Payment gateways (Google
-                    Play Billing / Stripe) are not connected in this local workspace, so no mock
-                    subscriptions are simulated.
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRoute('premium')}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    <Crown className="w-3.5 h-3.5" />
+                    {profile.plan === 'pro' ? 'Manage Pro Plan' : 'Upgrade to Pro'}
+                  </button>
                 </div>
               </div>
             </>
@@ -626,17 +724,17 @@ export const SettingsView: React.FC = () => {
             <>
               <h2 className="font-display text-lg font-bold">About VD Player</h2>
               <div className="space-y-3 text-sm">
-                <div className="flex justify-between py-2 border-b border-black/6 dark:border-white/6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 py-2 border-b border-black/6 dark:border-white/6">
                   <span className="text-[#6E7080] dark:text-[#A8AAB8]">Application Name</span>
                   <span className="font-semibold">VD Player — Premium Video Player</span>
                 </div>
-                <div className="flex justify-between py-2 border-b border-black/6 dark:border-white/6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 py-2 border-b border-black/6 dark:border-white/6">
                   <span className="text-[#6E7080] dark:text-[#A8AAB8]">Version</span>
                   <span className="font-mono-nums">1.0.0 (Web & PWA)</span>
                 </div>
-                <div className="flex justify-between py-2 border-b border-black/6 dark:border-white/6">
-                  <span className="text-[#6E7080] dark:text-[#A8AAB8]">Playback Engine</span>
-                  <span>HTML5 Media + hls.js + dash.js + Google Cast + Web Audio</span>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 py-2 border-b border-black/6 dark:border-white/6">
+                  <span className="text-[#6E7080] dark:text-[#A8AAB8] shrink-0">Playback Engine</span>
+                  <span className="sm:text-right">HTML5 Media + hls.js + dash.js + Google Cast + Web Audio</span>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-2">
                   <button

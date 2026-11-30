@@ -322,7 +322,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               onClick={() => syncAllDeviceDirectories(false)}
               disabled={isScanning}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="min-h-[42px] sm:min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
               Sync Device
@@ -332,7 +332,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <>
               <button
                 onClick={() => playVideo(filteredVideos[0], filteredVideos)}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="min-h-[42px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Play className="w-3.5 h-3.5 fill-white" />
                 Play All
@@ -341,7 +341,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onClick={() =>
                   createPlaylist('Favorites Mix', filteredVideos.map((v) => v.id))
                 }
-                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold"
+                className="min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold"
               >
                 Save as Playlist
               </button>
@@ -352,7 +352,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort videos"
-            className="min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-xs font-medium outline-none"
+            className="min-h-[42px] sm:min-h-[40px] flex-1 sm:flex-initial min-w-[130px] px-3 py-2 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-xs font-medium outline-none"
           >
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
@@ -367,7 +367,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           <button
             onClick={() => setShowFilters((s) => !s)}
-            className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+            className={`min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
               showFilters
                 ? 'bg-[#5145E5] text-white border-[#5145E5]'
                 : 'bg-white dark:bg-[#1B1D26] border-black/10 dark:border-white/10'
@@ -382,7 +382,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               setSelectMode((s) => !s);
               setSelectedIds([]);
             }}
-            className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+            className={`min-h-[42px] sm:min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
               selectMode
                 ? 'bg-[#5145E5] text-white border-[#5145E5]'
                 : 'bg-white dark:bg-[#1B1D26] border-black/10 dark:border-white/10'
@@ -396,7 +396,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               onClick={() => updatePreferences({ layoutMode: 'grid' })}
               aria-label="Grid layout"
-              className={`min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center ${
+              className={`min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg flex items-center justify-center ${
                 preferences.layoutMode === 'grid'
                   ? 'bg-[#5145E5] text-white'
                   : 'text-[#6E7080] dark:text-[#A8AAB8]'
@@ -407,7 +407,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             <button
               onClick={() => updatePreferences({ layoutMode: 'list' })}
               aria-label="List layout"
-              className={`min-h-[34px] min-w-[34px] rounded-lg flex items-center justify-center ${
+              className={`min-h-[38px] min-w-[38px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg flex items-center justify-center ${
                 preferences.layoutMode === 'list'
                   ? 'bg-[#5145E5] text-white'
                   : 'text-[#6E7080] dark:text-[#A8AAB8]'
@@ -421,75 +421,104 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Filter Bar */}
       {showFilters && (
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">Format</label>
-            <select
-              value={filters.format}
-              onChange={(e) => setFilters((f) => ({ ...f, format: e.target.value }))}
-              className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
-            >
-              <option value="all">All Formats</option>
-              {availableFormats.map((fmt) => (
-                <option key={fmt} value={fmt}>
-                  {fmt}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">
-              Resolution
-            </label>
-            <select
-              value={filters.resolution}
-              onChange={(e) => setFilters((f) => ({ ...f, resolution: e.target.value }))}
-              className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
-            >
-              <option value="all">All Resolutions</option>
-              <option value="4K">4K Ultra HD</option>
-              <option value="1440p">1440p QHD</option>
-              <option value="1080p">1080p Full HD</option>
-              <option value="720p">720p HD</option>
-              <option value="SD">SD / Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">Folder</label>
-            <select
-              value={filters.folderId}
-              onChange={(e) => setFilters((f) => ({ ...f, folderId: e.target.value }))}
-              className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
-            >
-              <option value="all">All Folders</option>
-              {folders
-                .filter((fl) => !fl.isHidden && !fl.isExcluded)
-                .map((fl) => (
-                  <option key={fl.id} value={fl.id}>
-                    {fl.name}
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">Format</label>
+              <select
+                value={filters.format}
+                onChange={(e) => setFilters((f) => ({ ...f, format: e.target.value }))}
+                className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+              >
+                <option value="all">All Formats</option>
+                {availableFormats.map((fmt) => (
+                  <option key={fmt} value={fmt}>
+                    {fmt}
                   </option>
                 ))}
-            </select>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">
+                Resolution
+              </label>
+              <select
+                value={filters.resolution}
+                onChange={(e) => setFilters((f) => ({ ...f, resolution: e.target.value }))}
+                className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+              >
+                <option value="all">All Resolutions</option>
+                <option value="4K">4K Ultra HD</option>
+                <option value="1440p">1440p QHD</option>
+                <option value="1080p">1080p Full HD</option>
+                <option value="720p">720p HD</option>
+                <option value="SD">SD / Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-1">Folder</label>
+              <select
+                value={filters.folderId}
+                onChange={(e) => setFilters((f) => ({ ...f, folderId: e.target.value }))}
+                className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
+              >
+                <option value="all">All Folders</option>
+                {folders
+                  .filter((fl) => !fl.isHidden && !fl.isExcluded)
+                  .map((fl) => (
+                    <option key={fl.id} value={fl.id}>
+                      {fl.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div className="flex items-end gap-2">
+              <button
+                onClick={() => {
+                  setFilters({
+                    format: 'all',
+                    resolution: 'all',
+                    folderId: 'all',
+                    favoritesOnly: mode === 'favorites',
+                    recentlyPlayedOnly: false,
+                  });
+                  setSearchQuery('');
+                }}
+                className="h-9 px-4 rounded-lg border border-black/10 dark:border-white/10 text-xs font-semibold"
+              >
+                Reset Filters
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-end gap-2">
-            <button
-              onClick={() => {
-                setFilters({
-                  format: 'all',
-                  resolution: 'all',
-                  folderId: 'all',
-                  favoritesOnly: mode === 'favorites',
-                  recentlyPlayedOnly: false,
-                });
-                setSearchQuery('');
-              }}
-              className="h-9 px-4 rounded-lg border border-black/10 dark:border-white/10 text-xs font-semibold"
-            >
-              Reset Filters
-            </button>
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-black/6 dark:border-white/6 text-xs">
+            {mode !== 'favorites' && (
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input
+                  type="checkbox"
+                  checked={filters.favoritesOnly}
+                  onChange={(e) =>
+                    setFilters((f) => ({ ...f, favoritesOnly: e.target.checked }))
+                  }
+                  className="w-4 h-4 accent-[#5145E5]"
+                />
+                Favorites Only
+              </label>
+            )}
+            <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+              <input
+                type="checkbox"
+                checked={filters.recentlyPlayedOnly}
+                onChange={(e) =>
+                  setFilters((f) => ({ ...f, recentlyPlayedOnly: e.target.checked }))
+                }
+                className="w-4 h-4 accent-[#5145E5]"
+              />
+              Recently Played Only
+            </label>
           </div>
         </div>
       )}
@@ -564,7 +593,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 ? 'Tap the heart icon on any video card to save it to Favorites.'
                 : 'Connect your device video folder to list videos automatically, or load starter HD clips.'}
           </p>
-          {videos.length === 0 && (
+          {videos.length === 0 ? (
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={handleConnectDevice}
@@ -583,6 +612,32 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {isScanning ? 'Generating...' : 'Load Starter HD Clips'}
               </button>
             </div>
+          ) : (
+            (searchQuery ||
+              filters.format !== 'all' ||
+              filters.resolution !== 'all' ||
+              filters.folderId !== 'all' ||
+              filters.recentlyPlayedOnly ||
+              (mode !== 'favorites' && filters.favoritesOnly)) && (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilters({
+                      format: 'all',
+                      resolution: 'all',
+                      folderId: 'all',
+                      favoritesOnly: mode === 'favorites',
+                      recentlyPlayedOnly: false,
+                    });
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+                >
+                  Clear Search &amp; Filters
+                </button>
+              </div>
+            )
           )}
         </div>
       ) : preferences.layoutMode === 'list' ? (
@@ -602,7 +657,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           ))}
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
           {filteredVideos.map((v) => (
             <VideoCard
               key={v.id}

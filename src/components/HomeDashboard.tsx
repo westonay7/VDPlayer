@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   ChevronRight,
   Clock,
@@ -40,6 +40,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     preferences,
     storageEstimate,
     setRoute,
+    setPendingFolderId,
     playVideo,
     removeContinueWatching,
     importFiles,
@@ -54,7 +55,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFolderPreview, setSelectedFolderPreview] = useState<string | null>(null);
 
   const handleListDeviceVideos = async () => {
     const res = await connectDeviceFolder();
@@ -150,37 +150,37 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
       {/* Empty Library Welcome Hero */}
       {visibleVideos.length === 0 ? (
-        <section className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-8 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center mb-4">
-            <Smartphone className="w-7 h-7" />
+        <section className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-5 sm:p-8 text-center">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center mb-4">
+            <Smartphone className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
-          <h1 className="font-display text-2xl font-bold">List Videos on This Device</h1>
-          <p className="mt-2 text-sm text-[#6E7080] dark:text-[#A8AAB8] max-w-lg mx-auto">
+          <h1 className="font-display text-xl sm:text-2xl font-bold">List Videos on This Device</h1>
+          <p className="mt-2 text-xs sm:text-sm text-[#6E7080] dark:text-[#A8AAB8] max-w-lg mx-auto">
             Grant one-time folder or gallery access on your phone, tablet, laptop, or PC to list all
             MP4, WEBM, MKV, MOV, and AVI videos automatically — without copying files.
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
             <button
               onClick={handleListDeviceVideos}
               disabled={isScanning}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <FolderOpen className="w-4 h-4" />
+              <FolderOpen className="w-4 h-4 shrink-0" />
               {isScanning ? 'Listing Device Videos...' : 'List Videos on This Device'}
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-sm font-semibold inline-flex items-center gap-2"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
-              <Film className="w-4 h-4" />
+              <Film className="w-4 h-4 shrink-0" />
               Choose Video Files
             </button>
             <button
               onClick={() => importStarterSamples()}
               disabled={isScanning}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#5145E5]/30 text-[#5145E5] dark:text-[#766AF2] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#5145E5]/30 text-[#5145E5] dark:text-[#766AF2] text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               {isScanning ? 'Generating Clips...' : 'Load Starter HD Clips'}
             </button>
           </div>
@@ -258,7 +258,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   History <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {continueWatching.slice(0, 3).map((v) => {
                   const pct =
                     v.duration > 0 ? Math.min(100, Math.round((v.playbackPosition / v.duration) * 100)) : 0;
@@ -313,28 +313,28 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
           {/* All / Recently Added Videos */}
           <section>
-            <div className="flex items-center justify-between mb-4 gap-3">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between mb-4 gap-2 sm:gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                 <h2 className="font-display text-lg font-bold">Recently Added</h2>
                 {deviceDirectories.length > 0 && !needsDeviceReconnect && (
                   <button
                     onClick={() => syncAllDeviceDirectories(false)}
                     disabled={isScanning}
-                    className="text-xs font-medium text-[#6E7080] dark:text-[#A8AAB8] hover:text-[#5145E5] inline-flex items-center gap-1"
+                    className="text-xs font-medium text-[#6E7080] dark:text-[#A8AAB8] hover:text-[#5145E5] inline-flex items-center gap-1 whitespace-nowrap"
                   >
                     <RefreshCw className={`w-3 h-3 ${isScanning ? 'animate-spin' : ''}`} />
-                    Refresh Device Folders
+                    Refresh Folders
                   </button>
                 )}
               </div>
               <button
                 onClick={() => setRoute('all-videos')}
-                className="text-xs font-semibold text-[#5145E5] dark:text-[#766AF2] inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#5145E5] dark:text-[#766AF2] inline-flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 View All ({visibleVideos.length}) <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
               {recentlyAdded.map((video) => (
                 <VideoCard
                   key={video.id}
@@ -349,7 +349,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
           {/* Recently Played & Most Played */}
           {(recentlyPlayed.length > 0 || mostPlayed.length > 0) && (
-            <section className="grid lg:grid-cols-2 gap-6">
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {recentlyPlayed.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-3">
@@ -399,7 +399,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           )}
 
           {/* Folders & Playlists + Storage Overview */}
-          <section className="grid lg:grid-cols-3 gap-6">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {/* Video Folders */}
             <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/6 dark:border-white/6 p-5">
               <div className="flex items-center justify-between mb-4">
@@ -421,12 +421,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       <button
                         key={f.id}
                         onClick={() => {
-                          setSelectedFolderPreview(f.id);
+                          setPendingFolderId(f.id);
                           setRoute('folders');
                         }}
-                        className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-sm hover:bg-black/5 dark:hover:bg-white/5 ${
-                          selectedFolderPreview === f.id ? 'bg-[#5145E5]/10' : ''
-                        }`}
+                        className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-sm hover:bg-black/5 dark:hover:bg-white/5"
                       >
                         <span className="flex items-center gap-2.5 truncate">
                           <Folder className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2] shrink-0" />
@@ -513,9 +511,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     <span className="font-mono-nums font-semibold">{visibleVideos.length}</span>
                   </div>
                   {storageEstimate.quotaBytes > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-[#6E7080] dark:text-[#A8AAB8]">Browser Quota</span>
-                      <span className="font-mono-nums font-semibold">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#6E7080] dark:text-[#A8AAB8] shrink-0">Browser Quota</span>
+                      <span className="font-mono-nums font-semibold truncate text-right">
                         {formatBytes(storageEstimate.usageBytes)} / {formatBytes(storageEstimate.quotaBytes)}
                       </span>
                     </div>

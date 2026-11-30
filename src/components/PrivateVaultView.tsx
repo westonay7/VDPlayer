@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { formatBytes, formatDuration } from '../utils/formatters';
+import { ConfirmModal } from './ActionModals';
 
 export const PrivateVaultView: React.FC = () => {
   const {
@@ -54,6 +55,7 @@ export const PrivateVaultView: React.FC = () => {
   const [nextPin, setNextPin] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
+  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -77,8 +79,8 @@ export const PrivateVaultView: React.FC = () => {
     };
 
     return (
-      <div className="max-w-lg mx-auto py-8">
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-8">
+      <div className="max-w-lg mx-auto py-4 sm:py-8">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-5 sm:p-8">
           <div className="w-12 h-12 rounded-2xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center mb-4">
             <ShieldCheck className="w-6 h-6" />
           </div>
@@ -161,8 +163,8 @@ export const PrivateVaultView: React.FC = () => {
     };
 
     return (
-      <div className="max-w-md mx-auto py-8">
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-8 text-center">
+      <div className="max-w-md mx-auto py-4 sm:py-8">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-5 sm:p-8 text-center">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center mb-4">
             <Lock className="w-6 h-6" />
           </div>
@@ -392,7 +394,7 @@ export const PrivateVaultView: React.FC = () => {
               showToast('Current PIN is incorrect', 'error');
             }
           }}
-          className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex flex-wrap items-center gap-3"
+          className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex flex-wrap items-center gap-2.5 sm:gap-3"
         >
           <input
             type="password"
@@ -400,7 +402,7 @@ export const PrivateVaultView: React.FC = () => {
             value={curPin}
             onChange={(e) => setCurPin(e.target.value.replace(/\D/g, ''))}
             placeholder="Current PIN"
-            className="h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm"
+            className="w-full sm:w-auto sm:flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm"
           />
           <input
             type="password"
@@ -408,11 +410,11 @@ export const PrivateVaultView: React.FC = () => {
             value={nextPin}
             onChange={(e) => setNextPin(e.target.value.replace(/\D/g, ''))}
             placeholder="New PIN (4–8 digits)"
-            className="h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm"
+            className="w-full sm:w-auto sm:flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm"
           />
           <button
             type="submit"
-            className="h-10 px-4 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+            className="w-full sm:w-auto h-10 px-4 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
           >
             Update PIN
           </button>
@@ -420,7 +422,7 @@ export const PrivateVaultView: React.FC = () => {
       )}
 
       {privateVideos.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-10 text-center">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-8 sm:p-10 text-center">
           <Lock className="w-10 h-10 mx-auto text-[#6E7080] mb-3" />
           <h2 className="font-display text-lg font-bold">Private Folder is Empty</h2>
           <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1">
@@ -428,7 +430,7 @@ export const PrivateVaultView: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {privateVideos.map((pv) => (
             <div
               key={pv.id}
@@ -518,20 +520,28 @@ export const PrivateVaultView: React.FC = () => {
 
       <div className="pt-4 border-t border-black/8 dark:border-white/8 flex justify-end">
         <button
-          onClick={() => {
-            if (window.confirm('Permanently erase all encrypted Private Folder videos and reset PIN?')) {
-              wipePrivateVault();
-            }
-          }}
+          onClick={() => setConfirmWipeOpen(true)}
           className="text-xs font-semibold text-rose-500 hover:underline"
         >
           Erase All Private Folder Data
         </button>
       </div>
 
+      <ConfirmModal
+        open={confirmWipeOpen}
+        title="Erase Private Folder?"
+        description="Permanently delete all encrypted Private Folder videos and reset your PIN, recovery key, and biometric passkey? This cannot be undone."
+        confirmLabel="Erase All Data"
+        onConfirm={async () => {
+          setConfirmWipeOpen(false);
+          await wipePrivateVault();
+        }}
+        onCancel={() => setConfirmWipeOpen(false)}
+      />
+
       {showImportFromLibrary && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-lg w-full max-h-[80vh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6">
+          <div className="max-w-lg w-full max-h-[85dvh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6">
             <h3 className="font-display text-lg font-bold mb-1">Encrypt & Move from Library</h3>
             <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mb-4">
               Selected videos will be encrypted with AES-GCM and removed from the public library.

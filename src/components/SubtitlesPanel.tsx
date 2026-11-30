@@ -123,7 +123,7 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md bg-[#111218]/95 backdrop-blur-xl text-white border border-white/15 rounded-2xl p-5 shadow-2xl max-h-[82vh] overflow-y-auto">
+    <div className="w-full max-w-md bg-[#111218]/95 backdrop-blur-xl text-white border border-white/15 rounded-2xl p-4 sm:p-5 shadow-2xl max-h-[74dvh] sm:max-h-[80dvh] overflow-y-auto">
       <input
         ref={fileInputRef}
         type="file"
@@ -388,11 +388,11 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
           <Languages className="w-3.5 h-3.5 text-[#766AF2]" />
           Optional AI Subtitle Translation
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={targetLang}
             onChange={(e) => setTargetLang(e.target.value)}
-            className="flex-1 h-9 px-2.5 rounded-lg bg-[#111218] border border-white/10 text-xs"
+            className="flex-1 min-w-[130px] h-9 px-2.5 rounded-lg bg-[#111218] border border-white/10 text-xs"
           >
             <option value="Spanish">Spanish</option>
             <option value="French">French</option>

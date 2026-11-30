@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { Component, ErrorInfo, ReactNode, useState } from 'react';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AppShell } from './components/AppShell';
+import { BrandLogo } from './components/BrandLogo';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LibraryView } from './components/LibraryView';
 import { FoldersFileManagerView } from './components/FoldersFileManagerView';
@@ -15,6 +16,7 @@ import {
 import { SettingsView } from './components/SettingsView';
 import { HelpSupportView } from './components/HelpSupportView';
 import { AuthAccountView } from './components/AuthAccountView';
+import { PremiumView } from './components/PremiumView';
 import { VideoPlayerOverlay } from './components/VideoPlayerOverlay';
 import { VideoInfoModal } from './components/VideoInfoModal';
 import {
@@ -23,8 +25,57 @@ import {
   ToastStack,
 } from './components/ActionModals';
 
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      message: error?.message || 'An unexpected application error occurred.',
+    };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('VD Player ErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 p-6 space-y-4">
+            <h1 className="font-display text-xl font-bold">Something went wrong</h1>
+            <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] break-words">
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[42px] px-5 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+            >
+              Reload VD Player
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const VDPlayerWorkspace: React.FC = () => {
-  const { launchStage, route } = usePlayer();
+  const {
+    launchStage,
+    route,
+    profile,
+    pendingVerificationEmail,
+    gmailAuthorizedNotice,
+  } = usePlayer();
   const [playlistModalVideoIds, setPlaylistModalVideoIds] = useState<string[] | null>(null);
   const [moveModalVideoIds, setMoveModalVideoIds] = useState<string[] | null>(null);
 
@@ -34,6 +85,30 @@ const VDPlayerWorkspace: React.FC = () => {
         <OnboardingFlow />
         <ToastStack />
       </>
+    );
+  }
+
+  // Only allow Firebase-verified users to access the main dashboard, and show Gmail Authorized confirmation when just verified
+  const isVerifiedAccount =
+    profile.signedIn &&
+    Boolean(profile.gmailVerified) &&
+    !pendingVerificationEmail &&
+    !(gmailAuthorizedNotice?.ok && gmailAuthorizedNotice.accountReady);
+
+  if (!isVerifiedAccount) {
+    return (
+      <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex flex-col justify-between p-4 sm:p-6">
+        <header className="max-w-md w-full mx-auto pt-2 flex justify-center">
+          <BrandLogo subtitle="Verified Account Required" />
+        </header>
+        <main className="w-full my-auto">
+          <AuthAccountView initialTab="signin" allowGuestContinue={false} />
+        </main>
+        <footer className="text-center text-xs text-[#6E7080] dark:text-[#A8AAB8] pb-2">
+          VD Player · Verify your email with Firebase to unlock the dashboard
+        </footer>
+        <ToastStack />
+      </div>
     );
   }
 
@@ -96,6 +171,8 @@ const VDPlayerWorkspace: React.FC = () => {
         return <SettingsView />;
       case 'account':
         return <AuthAccountView />;
+      case 'premium':
+        return <PremiumView />;
       case 'help':
         return <HelpSupportView />;
       default:
@@ -128,8 +205,10 @@ const VDPlayerWorkspace: React.FC = () => {
 
 export default function App() {
   return (
-    <PlayerProvider>
-      <VDPlayerWorkspace />
-    </PlayerProvider>
+    <AppErrorBoundary>
+      <PlayerProvider>
+        <VDPlayerWorkspace />
+      </PlayerProvider>
+    </AppErrorBoundary>
   );
 }

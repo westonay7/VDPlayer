@@ -52,6 +52,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   confirmDelete: true,
   notificationsEnabled: false,
   backgroundPlaybackEnabled: true,
+  personalizedAdsConsent: false,
   castReceiverAppId: '',
   language: 'English',
   subtitleStyle: {

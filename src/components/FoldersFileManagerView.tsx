@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckSquare,
@@ -25,6 +25,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { formatBytes, formatDuration } from '../utils/formatters';
 import { supportsWebkitDirectoryFallback } from '../utils/deviceLibrary';
 import { VideoCard } from './VideoCard';
+import { ConfirmModal } from './ActionModals';
 
 interface FoldersFileManagerViewProps {
   mode: 'folders' | 'file-manager';
@@ -57,6 +58,8 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
     syncAllDeviceDirectories,
     unlinkDeviceDirectory,
     isScanning,
+    pendingFolderId,
+    setPendingFolderId,
   } = usePlayer();
 
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
@@ -67,6 +70,18 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [draftFolderName, setDraftFolderName] = useState('');
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    count: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (pendingFolderId) {
+      setActiveFolderId(pendingFolderId);
+      setPendingFolderId(null);
+    }
+  }, [pendingFolderId, setPendingFolderId]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderScanRef = useRef<HTMLInputElement>(null);
@@ -122,14 +137,15 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
     );
   };
 
-  const handleDeleteFolder = async (folderId: string, folderName: string, itemCount: number) => {
-    const msg =
-      itemCount > 0
-        ? `Delete folder "${folderName}" and move its ${itemCount} video(s) to Trash?`
-        : `Delete empty folder "${folderName}"?`;
-    if (!window.confirm(msg)) return;
-    await deleteFolder(folderId);
-    if (activeFolderId === folderId) setActiveFolderId(null);
+  const handleDeleteFolder = (folderId: string, folderName: string, itemCount: number) => {
+    setConfirmDeleteTarget({ id: folderId, name: folderName, count: itemCount });
+  };
+
+  const confirmFolderRemoval = async () => {
+    if (!confirmDeleteTarget) return;
+    await deleteFolder(confirmDeleteTarget.id);
+    if (activeFolderId === confirmDeleteTarget.id) setActiveFolderId(null);
+    setConfirmDeleteTarget(null);
   };
 
   if (activeFolder) {
@@ -205,7 +221,7 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
             {folderVideos.map((v) => (
               <VideoCard
                 key={v.id}
@@ -438,28 +454,30 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
       {creatingFolder && (
         <form
           onSubmit={handleCreateFolder}
-          className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex items-center gap-3"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex flex-wrap items-center gap-2.5 sm:gap-3"
         >
           <input
             value={newFolderName}
             onChange={(e) => setNewFolderName(e.target.value)}
             placeholder="Enter folder name (e.g. Travel 2026)"
             autoFocus
-            className="flex-1 h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm outline-none"
+            className="flex-1 min-w-[180px] w-full sm:w-auto h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm outline-none"
           />
-          <button
-            type="submit"
-            className="h-10 px-5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
-          >
-            Create
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreatingFolder(false)}
-            className="h-10 px-4 rounded-xl text-xs font-medium text-[#6E7080]"
-          >
-            Cancel
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button
+              type="button"
+              onClick={() => setCreatingFolder(false)}
+              className="h-10 px-4 rounded-xl text-xs font-medium text-[#6E7080]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-10 px-5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+            >
+              Create
+            </button>
+          </div>
         </form>
       )}
 
@@ -545,15 +563,15 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                 return (
                   <div
                     key={v.id}
-                    className={`px-4 py-3 flex items-center justify-between gap-3 ${
+                    className={`px-3 sm:px-4 py-3 flex items-center justify-between gap-2 sm:gap-3 ${
                       isSelected ? 'bg-[#5145E5]/5' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                       <button
                         onClick={() => toggleSelectFile(v.id)}
                         aria-label={`Select ${v.title}`}
-                        className="p-1 text-[#6E7080]"
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#6E7080] shrink-0"
                       >
                         {isSelected ? (
                           <CheckSquare className="w-4 h-4 text-[#5145E5]" />
@@ -563,9 +581,9 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                       </button>
                       <button
                         onClick={() => playVideo(v, videos)}
-                        className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                        className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-left"
                       >
-                        <div className="w-16 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
+                        <div className="w-14 sm:w-16 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
                           {v.thumbnailDataUrl && (
                             <img
                               src={v.thumbnailDataUrl}
@@ -585,18 +603,18 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                       <button
                         onClick={() => onOpenMoveModal([v.id])}
                         title="Move or Copy"
-                        className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080]"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080]"
                       >
                         <FolderInput className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => moveToTrash([v.id])}
                         title="Move to Trash"
-                        className="p-2 rounded-lg hover:bg-rose-500/10 text-rose-500"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-rose-500/10 text-rose-500"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -608,14 +626,14 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {displayedFolders.map((folder) => {
             const items = videos.filter((v) => v.folderId === folder.id);
             const bytes = items.reduce((a, v) => a + v.sizeBytes, 0);
             return (
               <div
                 key={folder.id}
-                className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-5 flex flex-col justify-between gap-4"
+                className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-5 flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -626,7 +644,7 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                       <div className="w-11 h-11 rounded-xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center shrink-0">
                         <Folder className="w-5 h-5" />
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         {renamingFolderId === folder.id ? (
                           <form onSubmit={(e) => handleRenameFolderSubmit(e, folder.id)}>
                             <input
@@ -634,7 +652,7 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                               onChange={(e) => setDraftFolderName(e.target.value)}
                               onClick={(e) => e.stopPropagation()}
                               autoFocus
-                              className="px-2 py-1 text-sm rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-[#5145E5] outline-none"
+                              className="w-full min-w-0 px-2 py-1 text-sm rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-[#5145E5] outline-none"
                             />
                           </form>
                         ) : (
@@ -704,6 +722,19 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
           })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmDeleteTarget)}
+        title={confirmDeleteTarget ? `Delete "${confirmDeleteTarget.name}"?` : 'Delete folder'}
+        description={
+          confirmDeleteTarget && confirmDeleteTarget.count > 0
+            ? `This removes the folder "${confirmDeleteTarget.name}" and moves its ${confirmDeleteTarget.count} video(s) to Trash.`
+            : `This removes the empty folder "${confirmDeleteTarget?.name || ''}".`
+        }
+        confirmLabel="Delete Folder"
+        onConfirm={confirmFolderRemoval}
+        onCancel={() => setConfirmDeleteTarget(null)}
+      />
     </div>
   );
 };

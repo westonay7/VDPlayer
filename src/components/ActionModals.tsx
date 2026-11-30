@@ -12,8 +12,8 @@ export const AddToPlaylistModal: React.FC<{
   if (!videoIds || videoIds.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4">
+      <div className="max-w-md w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-display text-lg font-bold">
             Add {videoIds.length} Video{videoIds.length === 1 ? '' : 's'} to Playlist
@@ -95,8 +95,8 @@ export const MoveToFolderModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4">
+      <div className="max-w-md w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-display text-lg font-bold">
             {mode === 'move' ? 'Move' : 'Copy'} {videoIds.length} Video
@@ -167,15 +167,77 @@ export const MoveToFolderModal: React.FC<{
   );
 };
 
+export const ConfirmModal: React.FC<{
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void | Promise<void>;
+  onCancel: () => void;
+}> = ({
+  open,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  danger = true,
+  onConfirm,
+  onCancel,
+}) => {
+  if (!open) return null;
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div className="max-w-md w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6 shadow-2xl space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="font-display text-lg font-bold">{title}</h3>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close confirmation dialog"
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="text-xs sm:text-sm text-[#6E7080] dark:text-[#A8AAB8] leading-relaxed">
+          {description}
+        </p>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[38px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={`min-h-[38px] px-4 py-2 rounded-xl text-white text-xs font-semibold ${
+              danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#5145E5] hover:bg-[#4338CA]'
+            }`}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const ToastStack: React.FC = () => {
   const { toasts } = usePlayer();
   if (toasts.length === 0) return null;
   return (
-    <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none">
+    <div className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] flex flex-col items-center gap-2 pointer-events-none">
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border ${
+          className={`px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl border text-center max-w-full ${
             t.tone === 'error'
               ? 'bg-rose-600 text-white border-rose-500'
               : t.tone === 'success'

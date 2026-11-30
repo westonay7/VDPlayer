@@ -120,16 +120,16 @@ export const PlaylistsView: React.FC = () => {
             {playlistVideos.map((v, idx) => (
               <div
                 key={v.id}
-                className="p-3 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 flex items-center justify-between gap-3"
+                className="p-2.5 sm:p-3 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 flex items-center justify-between gap-2 sm:gap-3"
               >
                 <button
                   onClick={() => playVideo(v, playlistVideos, true)}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                  className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left"
                 >
-                  <span className="font-mono-nums text-xs text-[#6E7080] w-6 text-center">
+                  <span className="font-mono-nums text-xs text-[#6E7080] w-5 sm:w-6 text-center shrink-0">
                     {idx + 1}
                   </span>
-                  <div className="w-24 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
+                  <div className="w-16 sm:w-24 aspect-video rounded-lg overflow-hidden bg-[#111218] shrink-0">
                     {v.thumbnailDataUrl && (
                       <img
                         src={v.thumbnailDataUrl}
@@ -139,20 +139,20 @@ export const PlaylistsView: React.FC = () => {
                       />
                     )}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-sm truncate">{v.title}</p>
-                    <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums">
+                    <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums truncate">
                       {formatDuration(v.duration)} · {v.extension}
                     </p>
                   </div>
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                   <button
                     onClick={() => reorderPlaylistVideo(activePlaylist.id, idx, idx - 1)}
                     disabled={idx === 0}
                     aria-label="Move up"
-                    className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30"
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30"
                   >
                     <ArrowUp className="w-4 h-4" />
                   </button>
@@ -160,14 +160,14 @@ export const PlaylistsView: React.FC = () => {
                     onClick={() => reorderPlaylistVideo(activePlaylist.id, idx, idx + 1)}
                     disabled={idx === playlistVideos.length - 1}
                     aria-label="Move down"
-                    className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30"
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30"
                   >
                     <ArrowDown className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => removeVideoFromPlaylist(activePlaylist.id, v.id)}
                     aria-label="Remove from playlist"
-                    className="p-2 rounded-lg hover:bg-rose-500/10 text-rose-500"
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg hover:bg-rose-500/10 text-rose-500"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -179,7 +179,7 @@ export const PlaylistsView: React.FC = () => {
 
         {addingVideosModal && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-lg w-full max-h-[80vh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-6">
+            <div className="max-w-lg w-full max-h-[85dvh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6">
               <h3 className="font-display text-lg font-bold mb-3">
                 Add Videos to {activePlaylist.name}
               </h3>
@@ -234,33 +234,35 @@ export const PlaylistsView: React.FC = () => {
       {creating && (
         <form
           onSubmit={handleCreate}
-          className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex items-center gap-3"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5] flex flex-wrap items-center gap-2.5 sm:gap-3"
         >
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Playlist name..."
             autoFocus
-            className="flex-1 h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm outline-none"
+            className="flex-1 min-w-[180px] w-full sm:w-auto h-10 px-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm outline-none"
           />
-          <button
-            type="submit"
-            className="h-10 px-5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
-          >
-            Create
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreating(false)}
-            className="h-10 px-3 text-xs text-[#6E7080]"
-          >
-            Cancel
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="h-10 px-3 text-xs text-[#6E7080]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-10 px-5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold"
+            >
+              Create
+            </button>
+          </div>
         </form>
       )}
 
       {playlists.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-10 text-center">
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-8 sm:p-10 text-center">
           <ListVideo className="w-10 h-10 mx-auto text-[#6E7080] mb-3" />
           <h2 className="font-display text-lg font-bold">No Playlists Created</h2>
           <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1">
@@ -268,7 +270,7 @@ export const PlaylistsView: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {playlists.map((pl) => {
             const validVids = pl.videoIds
               .map((id) => videos.find((v) => v.id === id))

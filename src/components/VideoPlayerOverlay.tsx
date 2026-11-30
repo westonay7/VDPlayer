@@ -204,12 +204,27 @@ export const VideoPlayerOverlay: React.FC = () => {
   });
 
   // Floating Mini-Player Position
-  const [floatPos, setFloatPos] = useState({ x: 24, y: 24 });
+  const [floatPos, setFloatPos] = useState(() => ({
+    x: typeof window !== 'undefined' && window.innerWidth < 640 ? 8 : 24,
+    y: typeof window !== 'undefined' && window.innerWidth < 768 ? 72 : 24,
+  }));
   const floatDragRef = useRef<{ dragging: boolean; offsetX: number; offsetY: number }>({
     dragging: false,
     offsetX: 0,
     offsetY: 0,
   });
+
+  useEffect(() => {
+    const clampFloatPos = () => {
+      const miniW = Math.min(window.innerWidth - 16, window.innerWidth >= 640 ? 384 : 304);
+      setFloatPos((prev) => ({
+        x: Math.max(8, Math.min(Math.max(8, window.innerWidth - miniW - 8), prev.x)),
+        y: Math.max(8, Math.min(Math.max(8, window.innerHeight - 220), prev.y)),
+      }));
+    };
+    window.addEventListener('resize', clampFloatPos);
+    return () => window.removeEventListener('resize', clampFloatPos);
+  }, []);
 
   const flashHud = useCallback((text: string) => {
     setGestureHud(text);
@@ -1067,8 +1082,8 @@ export const VideoPlayerOverlay: React.FC = () => {
       }
       className={
         isFloating
-          ? 'fixed z-50 w-80 sm:w-96 rounded-2xl overflow-hidden bg-[#111218] border border-white/15 shadow-2xl'
-          : 'fixed inset-0 z-50 bg-[#0B0C10] text-white flex flex-col select-none'
+          ? 'fixed z-50 w-[min(calc(100vw-1rem),19rem)] sm:w-96 rounded-2xl overflow-hidden bg-[#111218] border border-white/15 shadow-2xl'
+          : 'fixed inset-0 h-dvh z-50 bg-[#0B0C10] text-white flex flex-col select-none'
       }
     >
       {/* Floating Drag Header & Mini Controls */}
@@ -1084,9 +1099,10 @@ export const VideoPlayerOverlay: React.FC = () => {
           }}
           onPointerMove={(e) => {
             if (!floatDragRef.current.dragging) return;
+            const miniW = Math.min(window.innerWidth - 16, window.innerWidth >= 640 ? 384 : 304);
             setFloatPos({
-              x: Math.max(8, Math.min(window.innerWidth - 320, floatDragRef.current.offsetX - e.clientX)),
-              y: Math.max(8, Math.min(window.innerHeight - 240, floatDragRef.current.offsetY - e.clientY)),
+              x: Math.max(8, Math.min(Math.max(8, window.innerWidth - miniW - 8), floatDragRef.current.offsetX - e.clientX)),
+              y: Math.max(8, Math.min(Math.max(8, window.innerHeight - 220), floatDragRef.current.offsetY - e.clientY)),
             });
           }}
           onPointerUp={() => {
@@ -1099,7 +1115,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             <button
               onClick={() => seekRelative(-10)}
               aria-label="Rewind 10s"
-              className="p-1.5 rounded-lg hover:bg-white/10"
+              className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-white/10"
             >
               <Rewind className="w-3.5 h-3.5" />
             </button>
@@ -1113,7 +1129,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             <button
               onClick={() => seekRelative(10)}
               aria-label="Forward 10s"
-              className="p-1.5 rounded-lg hover:bg-white/10"
+              className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-white/10"
             >
               <FastForward className="w-3.5 h-3.5" />
             </button>
@@ -1496,12 +1512,12 @@ export const VideoPlayerOverlay: React.FC = () => {
         {!isFloating && !isLocked && controlsVisible && (
           <>
             {/* Top Bar */}
-            <div className="absolute top-0 left-0 right-0 z-20 p-4 sm:px-6 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-4 sm:px-6 bg-gradient-to-b from-black/85 via-black/45 to-transparent flex items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button
                   onClick={handleExitPlayer}
                   aria-label="Exit player"
-                  className="min-h-[42px] min-w-[42px] rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
+                  className="min-h-[38px] min-w-[38px] sm:min-h-[42px] sm:min-w-[42px] rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
@@ -1527,18 +1543,18 @@ export const VideoPlayerOverlay: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
                 <button
                   onClick={() => setActivePanel((p) => (p === 'bookmarks' ? 'none' : 'bookmarks'))}
                   title="Video Bookmarks"
-                  className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-white/15 flex items-center justify-center"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl hover:bg-white/15 flex items-center justify-center"
                 >
                   <Bookmark className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setShowCastDialog(true)}
                   title={castSnap.isConnected ? `Casting to ${castSnap.deviceName || 'TV'}` : 'Cast to TV'}
-                  className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
+                  className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl flex items-center justify-center ${
                     castSnap.isConnected ? 'bg-[#5145E5] text-white' : 'hover:bg-white/15'
                   }`}
                 >
@@ -1547,7 +1563,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                 <button
                   onClick={handleTogglePip}
                   title={isPipActive ? 'Exit Picture-in-Picture' : 'Picture-in-Picture'}
-                  className={`min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center ${
+                  className={`min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl flex items-center justify-center ${
                     isPipActive ? 'bg-[#5145E5] text-white' : 'hover:bg-white/15'
                   }`}
                 >
@@ -1556,7 +1572,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                 <button
                   onClick={() => setPlayerDisplayMode('floating')}
                   title="Minimize to Floating Window"
-                  className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-white/15 flex items-center justify-center"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl hover:bg-white/15 flex items-center justify-center"
                 >
                   <Minimize2 className="w-4 h-4" />
                 </button>
@@ -1564,7 +1580,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                   <button
                     onClick={() => setInspectedVideo(activeSession.video)}
                     title="Media Info"
-                    className="min-h-[40px] min-w-[40px] rounded-xl hover:bg-white/15 flex items-center justify-center"
+                    className="hidden sm:flex min-h-[40px] min-w-[40px] rounded-xl hover:bg-white/15 items-center justify-center"
                   >
                     <Info className="w-4 h-4" />
                   </button>
@@ -1604,10 +1620,10 @@ export const VideoPlayerOverlay: React.FC = () => {
             </div>
 
             {/* Bottom Controls Bar */}
-            <div className="absolute bottom-0 left-0 right-0 z-20 p-4 sm:px-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent space-y-3">
+            <div className="absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 sm:px-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent space-y-2 sm:space-y-3">
               {/* Scrubbable Timeline */}
-              <div className="relative flex items-center gap-3">
-                <span className="font-mono-nums text-xs w-12 text-right">
+              <div className="relative flex items-center gap-2 sm:gap-3">
+                <span className="font-mono-nums text-[11px] sm:text-xs w-10 sm:w-12 text-right">
                   {formatDuration(currentTime)}
                 </span>
                 <div className="relative flex-1 flex items-center">
@@ -1636,94 +1652,109 @@ export const VideoPlayerOverlay: React.FC = () => {
                       />
                     ))}
                 </div>
-                <span className="font-mono-nums text-xs w-12">{formatDuration(duration)}</span>
+                <span className="font-mono-nums text-[11px] sm:text-xs w-10 sm:w-12">
+                  {formatDuration(duration)}
+                </span>
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 sm:gap-2">
-                  <button
-                    onClick={() => setIsLocked(true)}
-                    title="Lock controls"
-                    className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center"
-                  >
-                    <Lock className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handlePrevTrack}
-                    disabled={activeSession.queue.length <= 1}
-                    title="Previous video"
-                    className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
-                  >
-                    <SkipBack className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={handleNextTrack}
-                    disabled={activeSession.queue.length <= 1}
-                    title="Next video"
-                    className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
-                  >
-                    <SkipForward className="w-4 h-4" />
-                  </button>
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 sm:gap-2">
+                <div className="flex items-center justify-between md:justify-start gap-1 sm:gap-2">
+                  <div className="flex items-center gap-0.5 sm:gap-1.5">
+                    <button
+                      onClick={() => setIsLocked(true)}
+                      title="Lock controls"
+                      className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center"
+                    >
+                      <Lock className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={handlePrevTrack}
+                      disabled={activeSession.queue.length <= 1}
+                      title="Previous video"
+                      className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
+                    >
+                      <SkipBack className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={handleNextTrack}
+                      disabled={activeSession.queue.length <= 1}
+                      title="Next video"
+                      className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
+                    >
+                      <SkipForward className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsMuted((m) => {
+                          const nextMuted = !m;
+                          if (videoRef.current) videoRef.current.muted = nextMuted;
+                          if (!nextMuted && volume === 0) {
+                            setVolume(0.5);
+                            if (videoRef.current) videoRef.current.volume = 0.5;
+                          }
+                          return nextMuted;
+                        });
+                      }}
+                      title="Mute / Unmute"
+                      className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center"
+                    >
+                      {isMuted || volume === 0 ? (
+                        <VolumeX className="w-4 h-4" />
+                      ) : (
+                        <Volume2 className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        toggleShuffle();
+                        flashHud(!shuffleEnabled ? 'Shuffle On' : 'Shuffle Off');
+                      }}
+                      title={shuffleEnabled ? 'Shuffle On' : 'Shuffle Off'}
+                      aria-label="Toggle shuffle"
+                      className={`min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center ${
+                        shuffleEnabled ? 'text-[#766AF2] bg-white/10' : ''
+                      }`}
+                    >
+                      <Shuffle className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() =>
+                        setRepeatMode((m) => (m === 'none' ? 'one' : m === 'one' ? 'all' : 'none'))
+                      }
+                      title={`Repeat: ${repeatMode}`}
+                      className={`min-h-[38px] px-2.5 rounded-lg hover:bg-white/15 text-xs font-medium inline-flex items-center gap-1 ${
+                        repeatMode !== 'none' ? 'text-[#766AF2]' : ''
+                      }`}
+                    >
+                      <Repeat className="w-3.5 h-3.5" />
+                      {repeatMode === 'one' ? '1' : repeatMode === 'all' ? 'All' : ''}
+                    </button>
+                  </div>
+
                   <button
                     onClick={() => {
-                      setIsMuted((m) => {
-                        const nextMuted = !m;
-                        if (videoRef.current) videoRef.current.muted = nextMuted;
-                        if (!nextMuted && volume === 0) {
-                          setVolume(0.5);
-                          if (videoRef.current) videoRef.current.volume = 0.5;
-                        }
-                        return nextMuted;
-                      });
+                      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+                      else containerRef.current?.requestFullscreen().catch(() => {});
                     }}
-                    title="Mute / Unmute"
-                    className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center"
+                    aria-label="Toggle fullscreen"
+                    className="md:hidden min-h-[38px] min-w-[38px] rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
                   >
-                    {isMuted || volume === 0 ? (
-                      <VolumeX className="w-4 h-4" />
-                    ) : (
-                      <Volume2 className="w-4 h-4" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => {
-                      toggleShuffle();
-                      flashHud(!shuffleEnabled ? 'Shuffle On' : 'Shuffle Off');
-                    }}
-                    title={shuffleEnabled ? 'Shuffle On' : 'Shuffle Off'}
-                    aria-label="Toggle shuffle"
-                    className={`min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center ${
-                      shuffleEnabled ? 'text-[#766AF2] bg-white/10' : ''
-                    }`}
-                  >
-                    <Shuffle className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      setRepeatMode((m) => (m === 'none' ? 'one' : m === 'one' ? 'all' : 'none'))
-                    }
-                    title={`Repeat: ${repeatMode}`}
-                    className={`min-h-[38px] px-2.5 rounded-lg hover:bg-white/15 text-xs font-medium inline-flex items-center gap-1 ${
-                      repeatMode !== 'none' ? 'text-[#766AF2]' : ''
-                    }`}
-                  >
-                    <Repeat className="w-3.5 h-3.5" />
-                    {repeatMode === 'one' ? '1' : repeatMode === 'all' ? 'All' : ''}
+                    {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
                   <button
                     onClick={() => setActivePanel((p) => (p === 'speed' ? 'none' : 'speed'))}
-                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-mono-nums text-xs font-semibold"
+                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 font-mono-nums text-xs font-semibold whitespace-nowrap shrink-0"
                   >
                     {playbackSpeed}x
                   </button>
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'subtitles' ? 'none' : 'subtitles'))}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       activePanel === 'subtitles' || preferences.subtitleStyle.enabled
                         ? 'bg-[#5145E5]/80 text-white'
                         : 'bg-white/10 hover:bg-white/20'
@@ -1734,7 +1765,7 @@ export const VideoPlayerOverlay: React.FC = () => {
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'audio' ? 'none' : 'audio'))}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       activePanel === 'audio' ? 'bg-[#5145E5] text-white' : 'bg-white/10 hover:bg-white/20'
                     }`}
                   >
@@ -1743,7 +1774,7 @@ export const VideoPlayerOverlay: React.FC = () => {
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'eq' ? 'none' : 'eq'))}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 ${
+                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       activePanel === 'eq' ? 'bg-[#5145E5] text-white' : 'bg-white/10 hover:bg-white/20'
                     }`}
                   >
@@ -1752,17 +1783,26 @@ export const VideoPlayerOverlay: React.FC = () => {
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'aspect' ? 'none' : 'aspect'))}
-                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
+                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap shrink-0"
                   >
                     {aspectMode.toUpperCase()}
                   </button>
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'tools' ? 'none' : 'tools'))}
-                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1"
+                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
                     <Sliders className="w-3.5 h-3.5" /> Tools
                   </button>
+
+                  {activeSession.video.sourceType !== 'stream' && (
+                    <button
+                      onClick={() => setInspectedVideo(activeSession.video)}
+                      className="sm:hidden min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                    >
+                      <Info className="w-3.5 h-3.5" /> Info
+                    </button>
+                  )}
 
                   <button
                     onClick={() => {
@@ -1770,7 +1810,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                       else containerRef.current?.requestFullscreen().catch(() => {});
                     }}
                     aria-label="Toggle fullscreen"
-                    className="min-h-[36px] min-w-[36px] rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                    className="hidden md:flex min-h-[36px] min-w-[36px] rounded-lg bg-white/10 hover:bg-white/20 items-center justify-center shrink-0"
                   >
                     {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                   </button>
@@ -1782,11 +1822,11 @@ export const VideoPlayerOverlay: React.FC = () => {
 
         {/* Contextual Side/Floating Panels */}
         {!isFloating && activePanel !== 'none' && (
-          <div className="absolute right-4 bottom-24 z-30 max-w-[calc(100vw-2rem)]">
+          <div className="absolute inset-x-2 bottom-2 sm:inset-x-auto sm:right-4 sm:bottom-24 z-30 flex justify-center sm:block">
             {activePanel === 'eq' && <EqualizerPanel onClose={() => setActivePanel('none')} />}
 
             {activePanel === 'audio' && (
-              <div className="w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3 text-xs">
+              <div className="w-full max-w-md sm:w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3 text-xs max-h-[74dvh] overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold flex items-center gap-2">
                     <AudioLines className="w-4 h-4 text-[#766AF2]" /> Audio Tracks & Routing
@@ -1870,7 +1910,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             )}
 
             {activePanel === 'speed' && (
-              <div className="w-64 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl">
+              <div className="w-full max-w-md sm:w-64 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl max-h-[74dvh] overflow-y-auto">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-sm font-bold">Playback Speed</span>
                   <button onClick={() => setActivePanel('none')}>
@@ -1902,7 +1942,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             )}
 
             {activePanel === 'aspect' && (
-              <div className="w-72 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3">
+              <div className="w-full max-w-md sm:w-72 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3 max-h-[74dvh] overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold">Display & Aspect Ratio</span>
                   <button onClick={() => setActivePanel('none')}>
@@ -1954,7 +1994,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             )}
 
             {activePanel === 'bookmarks' && (
-              <div className="w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3">
+              <div className="w-full max-w-md sm:w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3 max-h-[74dvh] overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold">Video Bookmarks</span>
                   <button onClick={() => setActivePanel('none')}>
@@ -2022,7 +2062,7 @@ export const VideoPlayerOverlay: React.FC = () => {
             )}
 
             {activePanel === 'tools' && (
-              <div className="w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-4 text-xs">
+              <div className="w-full max-w-md sm:w-80 bg-[#111218]/95 backdrop-blur-xl border border-white/15 rounded-2xl p-4 shadow-2xl space-y-4 text-xs max-h-[74dvh] overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold">Advanced Playback Tools</span>
                   <button onClick={() => setActivePanel('none')}>

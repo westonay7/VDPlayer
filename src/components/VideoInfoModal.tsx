@@ -39,9 +39,25 @@ export const VideoInfoModal: React.FC = () => {
   const handleExtractAudio = async () => {
     setExtracting(true);
     try {
-      const blob = await dbService.getVideoBlob(v.id);
+      let blob: Blob | undefined = await dbService.getVideoBlob(v.id);
+      if (!blob && v.sourceType === 'device-handle') {
+        const handle = await dbService.getDeviceFileHandle(v.id);
+        if (handle) {
+          const handleWithPerm = handle as FileSystemFileHandle & {
+            queryPermission?: (desc: { mode: 'read' }) => Promise<PermissionState>;
+            requestPermission?: (desc: { mode: 'read' }) => Promise<PermissionState>;
+          };
+          if (handleWithPerm.queryPermission && handleWithPerm.requestPermission) {
+            const state = await handleWithPerm.queryPermission({ mode: 'read' });
+            if (state !== 'granted') {
+              await handleWithPerm.requestPermission({ mode: 'read' });
+            }
+          }
+          blob = await handle.getFile();
+        }
+      }
       if (!blob) {
-        showToast('Audio extraction requires a locally stored video file', 'error');
+        showToast('Audio extraction requires a locally accessible video file', 'error');
         return;
       }
       const wavBlob = await extractAudioWavFromBlob(blob);
@@ -80,23 +96,23 @@ export const VideoInfoModal: React.FC = () => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-xl w-full max-h-[88vh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-black/10 dark:border-white/10 flex items-center justify-between gap-4">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div className="max-w-xl w-full max-h-[90dvh] flex flex-col bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-black/10 dark:border-white/10 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold truncate">{v.title}</h2>
-            <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">Media Properties & Technical Details</p>
+            <h2 className="font-display text-base sm:text-lg font-bold truncate">{v.title}</h2>
+            <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">Media Properties &amp; Technical Details</p>
           </div>
           <button
             onClick={() => setInspectedVideo(null)}
             aria-label="Close video information"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5 shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
           {v.thumbnailDataUrl && (
             <div className="aspect-video w-full rounded-xl overflow-hidden bg-[#111218]">
               <img
@@ -112,10 +128,10 @@ export const VideoInfoModal: React.FC = () => {
             {rows.map(([label, val]) => (
               <div
                 key={label}
-                className="px-4 py-2.5 flex items-center justify-between gap-4 text-xs sm:text-sm"
+                className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
               >
                 <span className="text-[#6E7080] dark:text-[#A8AAB8] shrink-0">{label}</span>
-                <span className="font-mono-nums text-right truncate max-w-[65%]">{val}</span>
+                <span className="font-mono-nums text-right truncate max-w-[58%]">{val}</span>
               </div>
             ))}
           </div>
