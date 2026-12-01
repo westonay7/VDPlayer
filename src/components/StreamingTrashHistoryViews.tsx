@@ -81,10 +81,10 @@ export const StreamingView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold">Online Video Streaming</h1>
+          <h1 className="font-display text-2xl font-bold">Online Media Streaming</h1>
           <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
-            Stream direct HTTP/HTTPS MP4, WebM, adaptive HLS (.m3u8), and MPEG-DASH (.mpd) sources
-            with live quality switching and automatic network recovery.
+            Stream direct HTTP/HTTPS video or audio (MP4, WebM, MP3, AAC), adaptive HLS (.m3u8),
+            and MPEG-DASH (.mpd) sources with live quality switching and automatic network recovery.
           </p>
         </div>
         {!isOnline && (
@@ -106,7 +106,7 @@ export const StreamingView: React.FC = () => {
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://example.com/stream.m3u8, .mpd, or .mp4"
+              placeholder="https://example.com/stream.m3u8, .mpd, .mp4, or .mp3"
               className="w-full h-11 px-4 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-sm outline-none focus:border-[#5145E5]"
             />
           </div>
@@ -344,7 +344,7 @@ export const TrashView: React.FC = () => {
         <div>
           <h1 className="font-display text-2xl font-bold">Trash & Recently Deleted</h1>
           <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
-            Deleted videos remain recoverable for 30 days before permanent removal.
+            Deleted videos and songs remain recoverable for 30 days before permanent removal.
           </p>
         </div>
 

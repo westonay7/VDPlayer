@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckSquare,
@@ -6,24 +6,20 @@ import {
   EyeOff,
   Folder,
   FolderInput,
-  FolderOpen,
   FolderPlus,
   HardDrive,
   Heart,
   ListPlus,
   Pencil,
   Play,
-  RefreshCw,
   ShieldBan,
   Smartphone,
   Square,
   Trash2,
   Unlink,
-  Upload,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { formatBytes, formatDuration } from '../utils/formatters';
-import { supportsWebkitDirectoryFallback } from '../utils/deviceLibrary';
 import { VideoCard } from './VideoCard';
 import { ConfirmModal } from './ActionModals';
 
@@ -49,15 +45,12 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
     toggleFolderExcluded,
     createPlaylist,
     playVideo,
-    importFiles,
     moveToTrash,
     toggleFavorite,
     deviceDirectories,
-    connectDeviceFolder,
-    reconnectDeviceDirectories,
-    syncAllDeviceDirectories,
+    accountDevices,
+    currentDeviceInfo,
     unlinkDeviceDirectory,
-    isScanning,
     pendingFolderId,
     setPendingFolderId,
   } = usePlayer();
@@ -82,21 +75,6 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
       setPendingFolderId(null);
     }
   }, [pendingFolderId, setPendingFolderId]);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderScanRef = useRef<HTMLInputElement>(null);
-  const fallbackFileScanRef = useRef<HTMLInputElement>(null);
-
-  const handleConnectFolder = async () => {
-    const res = await connectDeviceFolder();
-    if (res.fallbackNeeded) {
-      if (supportsWebkitDirectoryFallback()) {
-        folderScanRef.current?.click();
-      } else {
-        fallbackFileScanRef.current?.click();
-      }
-    }
-  };
 
   const activeFolder = folders.find((f) => f.id === activeFolderId) || null;
   const folderVideos = activeFolder
@@ -151,18 +129,6 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
   if (activeFolder) {
     return (
       <div className="space-y-6">
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.webm,.m4v,.3gp,.ts,.mpeg,.mpg"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) importFiles(e.target.files, activeFolder.name);
-            e.target.value = '';
-          }}
-        />
-
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -175,7 +141,7 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
             <div>
               <h1 className="font-display text-2xl font-bold">{activeFolder.name}</h1>
               <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums">
-                {activeFolder.path} · {folderVideos.length} videos ·{' '}
+                {activeFolder.path} · {folderVideos.length} item{folderVideos.length === 1 ? '' : 's'} ·{' '}
                 {formatBytes(folderVideos.reduce((a, v) => a + v.sizeBytes, 0))}
               </p>
             </div>
@@ -202,13 +168,6 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                 </button>
               </>
             )}
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Import Here
-            </button>
           </div>
         </div>
 
@@ -217,7 +176,8 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
             <Folder className="w-10 h-10 mx-auto text-[#6E7080] mb-3" />
             <h2 className="font-display text-lg font-bold">Folder is Empty</h2>
             <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1">
-              Import videos directly into {activeFolder.name} or move existing clips here.
+              Move videos from other folders into {activeFolder.name}, or device subfolders will
+              populate automatically.
             </p>
           </div>
         ) : (
@@ -241,36 +201,14 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <input
-        ref={folderScanRef}
-        type="file"
-        multiple
-        webkitdirectory=""
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.length) importFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-      <input
-        ref={fallbackFileScanRef}
-        type="file"
-        multiple
-        accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.webm,.m4v,.3gp,.ts,.mpeg,.mpg"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.length) importFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">
-            {mode === 'file-manager' ? 'File Manager & Storage' : 'Video Folders'}
+            {mode === 'file-manager' ? 'File Manager & Storage' : 'Media Folders'}
           </h1>
           <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
-            {displayedFolders.length} folders · {videos.length} indexed files
+            {displayedFolders.length} folders · {videos.length} indexed media files
           </p>
         </div>
 
@@ -311,14 +249,6 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
             {showHidden ? 'Hide Hidden' : 'Show Hidden'}
           </button>
           <button
-            onClick={handleConnectFolder}
-            disabled={isScanning}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            Link Device Folder
-          </button>
-          <button
             onClick={() => setCreatingFolder(true)}
             className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
@@ -328,83 +258,76 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
         </div>
       </div>
 
-      {/* Linked Device Directories (Auto-Synced Without Copying) */}
+      {/* Account Devices & Auto-Synced Storage (Zero-Copy Automatic Listing) */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Smartphone className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2]" />
-            <div>
-              <h2 className="font-display text-sm font-bold">Auto-Synced Device Folders</h2>
-              <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">
-                Linked folders list videos directly from your phone, tablet, or PC on launch without copying files.
-              </p>
-            </div>
+        <div className="flex items-start gap-2.5">
+          <Smartphone className="w-4 h-4 text-[#5145E5] dark:text-[#766AF2] shrink-0 mt-0.5" />
+          <div>
+            <h2 className="font-display text-sm font-bold">
+              Account Devices &amp; Auto-Synced Storage
+            </h2>
+            <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8]">
+              Videos from the device(s) used to create or sign into your account are discovered and
+              listed automatically on launch without copying files.
+            </p>
           </div>
-          {deviceDirectories.length > 0 && (
-            <button
-              onClick={() => syncAllDeviceDirectories(true)}
-              disabled={isScanning}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-              Sync All
-            </button>
-          )}
         </div>
 
-        {deviceDirectories.length === 0 ? (
-          <div className="pt-1 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6E7080] dark:text-[#A8AAB8]">
-            <span>No device folders linked yet. Link your Videos, Movies, Camera, or Downloads folder once.</span>
-            <button
-              onClick={handleConnectFolder}
-              className="px-3.5 py-2 rounded-xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] font-semibold"
+        <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+          {accountDevices.length > 0 ? (
+            accountDevices.map((dev) => {
+              const isThisDevice = dev.deviceId === currentDeviceInfo.deviceId;
+              return (
+                <div
+                  key={dev.deviceId}
+                  className="p-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/6 dark:border-white/6 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      {dev.deviceName}
+                      {isThisDevice ? ' (This Device)' : ''}
+                    </p>
+                    <p className="text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
+                      {dev.platform}
+                      {dev.isCreationDevice ? ' · Account Creation Device' : ''} · {dev.videoCount}{' '}
+                      video{dev.videoCount === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="p-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/6 dark:border-white/6">
+              <p className="text-sm font-semibold truncate">
+                {currentDeviceInfo.deviceName} (This Device)
+              </p>
+              <p className="text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
+                {currentDeviceInfo.platform} · Automatic local discovery active
+              </p>
+            </div>
+          )}
+
+          {deviceDirectories.map((dir) => (
+            <div
+              key={dir.id}
+              className="p-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/6 dark:border-white/6 flex items-center justify-between gap-3"
             >
-              Connect Device Folder
-            </button>
-          </div>
-        ) : (
-          <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
-            {deviceDirectories.map((dir) => (
-              <div
-                key={dir.id}
-                className="p-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/6 dark:border-white/6 flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">{dir.name}</p>
-                  <p className="text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
-                    {dir.permission === 'granted' ? 'Auto-sync active' : 'Reconnect required'} ·{' '}
-                    {new Date(dir.lastSyncedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {dir.permission !== 'granted' ? (
-                    <button
-                      onClick={() => reconnectDeviceDirectories()}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#5145E5] text-white text-[11px] font-semibold"
-                    >
-                      Reconnect
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => syncAllDeviceDirectories(false)}
-                      title="Refresh folder"
-                      className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 text-[#6E7080]"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => unlinkDeviceDirectory(dir.id)}
-                    title="Unlink device folder"
-                    className="p-1.5 rounded-lg hover:bg-rose-500/10 text-[#6E7080] hover:text-rose-500"
-                  >
-                    <Unlink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">{dir.name}</p>
+                <p className="text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
+                  Auto-sync active · {new Date(dir.lastSyncedAt).toLocaleDateString()}
+                </p>
               </div>
-            ))}
-          </div>
-        )}
+              <button
+                onClick={() => unlinkDeviceDirectory(dir.id)}
+                title="Unlink device folder"
+                className="p-1.5 rounded-lg hover:bg-rose-500/10 text-[#6E7080] hover:text-rose-500 shrink-0"
+              >
+                <Unlink className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {mode === 'file-manager' && (
@@ -659,7 +582,7 @@ export const FoldersFileManagerView: React.FC<FoldersFileManagerViewProps> = ({
                           <p className="font-semibold text-base truncate">{folder.name}</p>
                         )}
                         <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums mt-0.5">
-                          {items.length} videos · {formatBytes(bytes)}
+                          {items.length} item{items.length === 1 ? '' : 's'} · {formatBytes(bytes)}
                         </p>
                       </div>
                     </button>

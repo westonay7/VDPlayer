@@ -1,5 +1,6 @@
 export type AppRoute =
   | 'home'
+  | 'music'
   | 'all-videos'
   | 'folders'
   | 'playlists'
@@ -85,8 +86,23 @@ export interface VideoItem {
   isFavorite: boolean;
   isSample?: boolean;
   streamUrl?: string; // if online stream saved or download
-  sourceType: 'local' | 'sample' | 'stream' | 'device-handle';
+  sourceType: 'local' | 'sample' | 'stream' | 'device-handle' | 'device-opfs' | 'remote-device';
   relativeKey?: string; // dirId::relativePath for zero-copy device folder sync
+  deviceId?: string;
+  deviceName?: string;
+  mediaType?: 'video' | 'audio';
+  artist?: string;
+  album?: string;
+}
+
+export interface AccountDeviceSummary {
+  deviceId: string;
+  deviceName: string;
+  platform: string;
+  isCreationDevice: boolean;
+  videoCount: number;
+  lastScannedAt: number;
+  isCurrentDevice?: boolean;
 }
 
 export interface DeviceFolderLink {
@@ -122,7 +138,7 @@ export interface PlaybackHistoryItem {
   duration: number;
   position: number;
   playedAt: number;
-  sourceType: 'local' | 'sample' | 'stream' | 'device-handle';
+  sourceType: 'local' | 'sample' | 'stream' | 'device-handle' | 'device-opfs' | 'remote-device';
   streamUrl?: string;
 }
 

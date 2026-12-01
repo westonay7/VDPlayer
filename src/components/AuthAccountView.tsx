@@ -16,6 +16,7 @@ import {
   Pencil,
   RefreshCw,
   Send,
+  Smartphone,
   Trash2,
   UserCheck,
   UserPlus,
@@ -82,6 +83,9 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
     restoreAccountData,
     deleteAccount,
     setRoute,
+    currentDeviceInfo,
+    accountDevices,
+    runAutomaticDeviceDiscovery,
   } = usePlayer();
 
   const [tab, setTab] = useState<'signin' | 'signup' | 'reset'>(initialTab);
@@ -159,6 +163,7 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              void runAutomaticDeviceDiscovery({ fromUserGesture: true, requestPermissions: true });
               dismissGmailAuthorizedNotice();
               onSuccessClose?.();
             }}
@@ -396,6 +401,58 @@ export const AuthAccountView: React.FC<AuthAccountViewProps> = ({
           >
             {profile.plan === 'pro' ? 'Manage Subscription' : 'View Pro Plans'}
           </button>
+        </div>
+
+        {/* Registered Account Devices */}
+        <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-4 sm:p-6 space-y-3">
+          <div className="flex items-start gap-3">
+            <Smartphone className="w-5 h-5 text-[#5145E5] dark:text-[#766AF2] shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-display text-base font-bold">Registered Account Devices</h3>
+              <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
+                Videos from devices used to create or sign into your account are automatically
+                discovered and listed.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
+            {(accountDevices.length > 0
+              ? accountDevices
+              : [
+                  {
+                    deviceId: currentDeviceInfo.deviceId,
+                    deviceName: currentDeviceInfo.deviceName,
+                    platform: currentDeviceInfo.platform,
+                    isCreationDevice: currentDeviceInfo.isCreationDevice,
+                    lastScannedAt: Date.now(),
+                    videoCount: videos.filter((v) => v.sourceType !== 'remote-device').length,
+                  },
+                ]
+            ).map((dev) => {
+              const isCurrent = dev.deviceId === currentDeviceInfo.deviceId;
+              return (
+                <div
+                  key={dev.deviceId}
+                  className="p-3 rounded-xl bg-[#F7F7FC] dark:bg-[#111218] border border-black/6 dark:border-white/6 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold truncate">
+                      {dev.deviceName}
+                      {isCurrent ? ' · This Device' : ''}
+                    </p>
+                    <p className="text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
+                      {dev.platform}
+                      {dev.isCreationDevice ? ' · Creation Device' : ''}
+                    </p>
+                  </div>
+                  <span className="font-mono-nums text-xs font-semibold text-[#5145E5] dark:text-[#766AF2] shrink-0">
+                    {dev.videoCount} videos
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Optional Cloud Sync */}

@@ -47,6 +47,55 @@ service cloud.firestore {
         (!('lastSyncedAt' in data) || data.lastSyncedAt is timestamp);
     }
 
+    function isValidAccountDevice(data) {
+      return data.keys().hasAll(['deviceId', 'uid', 'deviceName', 'platform', 'isCreationDevice', 'videoCount', 'createdAt', 'updatedAt', 'lastScannedAt']) &&
+        data.keys().hasOnly(['deviceId', 'uid', 'deviceName', 'platform', 'isCreationDevice', 'videoCount', 'createdAt', 'updatedAt', 'lastScannedAt']) &&
+        isValidId(data.deviceId) &&
+        data.deviceId.size() >= 4 &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 64 &&
+        data.isCreationDevice is bool &&
+        data.videoCount is number && data.videoCount >= 0 && data.videoCount <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.lastScannedAt is timestamp;
+    }
+
+    function isValidAccountDeviceVideo(data) {
+      return data.keys().hasAll([
+          'videoId', 'uid', 'deviceId', 'deviceName', 'title', 'fileName',
+          'extension', 'mimeType', 'sizeBytes', 'duration', 'width', 'height',
+          'folderName', 'sourceType', 'modifiedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'videoId', 'uid', 'deviceId', 'deviceName', 'title', 'fileName',
+          'extension', 'mimeType', 'sizeBytes', 'duration', 'width', 'height',
+          'folderName', 'sourceType', 'relativeKey', 'modifiedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.videoId) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        isValidId(data.deviceId) &&
+        data.deviceId.size() >= 4 &&
+        data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.extension is string && data.extension.size() >= 1 && data.extension.size() <= 16 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+        data.sizeBytes is number && data.sizeBytes >= 0 &&
+        data.duration is number && data.duration >= 0 &&
+        data.width is number && data.width >= 0 &&
+        data.height is number && data.height >= 0 &&
+        data.folderName is string && data.folderName.size() >= 1 && data.folderName.size() <= 120 &&
+        data.sourceType is string && data.sourceType in ['device-handle', 'device-opfs', 'local', 'sample'] &&
+        (!('relativeKey' in data) || (data.relativeKey is string && data.relativeKey.size() >= 1 && data.relativeKey.size() <= 320)) &&
+        data.modifiedAt is number && data.modifiedAt >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       // Strictly isolated PII: owner-only get; listing all users is forbidden
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
@@ -73,6 +122,92 @@ service cloud.firestore {
         );
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /devices/{deviceId} {
+        allow get: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isVerifiedOwner(userId) &&
+          existing().uid == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isValidAccountDevice(incoming()) &&
+          incoming().uid == userId &&
+          incoming().deviceId == deviceId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().lastScannedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          isValidAccountDevice(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().deviceId == existing().deviceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().lastScannedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName', 'platform', 'isCreationDevice', 'videoCount', 'updatedAt', 'lastScannedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(deviceId) &&
+          request.auth.uid == userId;
+
+        match /videos/{videoId} {
+          allow get: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(deviceId) &&
+            isValidId(videoId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/devices/$(deviceId));
+
+          allow list: if isVerifiedOwner(userId) &&
+            existing().uid == request.auth.uid;
+
+          allow create: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(deviceId) &&
+            isValidId(videoId) &&
+            isValidAccountDeviceVideo(incoming()) &&
+            incoming().uid == userId &&
+            incoming().deviceId == deviceId &&
+            incoming().videoId == videoId &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            exists(/databases/$(database)/documents/users/$(userId)/devices/$(deviceId));
+
+          allow update: if isVerifiedOwner(userId) &&
+            isValidId(userId) &&
+            isValidId(deviceId) &&
+            isValidId(videoId) &&
+            isValidAccountDeviceVideo(incoming()) &&
+            incoming().uid == existing().uid &&
+            incoming().deviceId == existing().deviceId &&
+            incoming().videoId == existing().videoId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'deviceName', 'title', 'fileName', 'extension', 'mimeType',
+              'sizeBytes', 'duration', 'width', 'height', 'folderName',
+              'sourceType', 'relativeKey', 'modifiedAt', 'updatedAt'
+            ]) &&
+            exists(/databases/$(database)/documents/users/$(userId)/devices/$(deviceId));
+
+          allow delete: if isSignedIn() &&
+            isValidId(userId) &&
+            isValidId(deviceId) &&
+            isValidId(videoId) &&
+            request.auth.uid == userId;
+        }
+      }
     }
   }
 }

@@ -19,7 +19,44 @@ export function formatBytes(bytes: number): string {
   return `${value >= 100 || i === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[i]}`;
 }
 
-export function getResolutionLabel(width: number, height: number): string {
+export const AUDIO_EXTENSIONS = new Set([
+  'mp3',
+  'wav',
+  'flac',
+  'aac',
+  'm4a',
+  'ogg',
+  'opus',
+  'wma',
+  'weba',
+  'alac',
+  'aiff',
+]);
+
+export function isAudioMedia(item: {
+  mediaType?: 'video' | 'audio';
+  mimeType?: string;
+  extension?: string;
+  fileName?: string;
+  streamUrl?: string;
+}): boolean {
+  if (item.mediaType === 'audio') return true;
+  if (item.mediaType === 'video') return false;
+  const mime = (item.mimeType || '').toLowerCase();
+  if (mime.startsWith('audio/')) return true;
+  const ext = (item.extension || '').toLowerCase();
+  if (ext && AUDIO_EXTENSIONS.has(ext)) return true;
+  const targetName = item.fileName || item.streamUrl || '';
+  const nameExt = targetName.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
+  return AUDIO_EXTENSIONS.has(nameExt);
+}
+
+export function getResolutionLabel(
+  width: number,
+  height: number,
+  mediaType?: 'video' | 'audio'
+): string {
+  if (mediaType === 'audio') return 'Audio';
   const maxDim = Math.max(width, height);
   const minDim = Math.min(width, height);
   if (maxDim >= 3800 || minDim >= 2160) return '4K';

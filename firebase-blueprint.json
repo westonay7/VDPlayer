@@ -57,12 +57,211 @@
         }
       },
       "required": ["uid", "name", "email", "emailVerified", "plan", "createdAt", "updatedAt"]
+    },
+    "AccountDevice": {
+      "title": "AccountDevice",
+      "description": "Registered physical device used to create or sign into a verified VD Player account.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable client-generated device identifier."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication owner UID."
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable device label (e.g. Android Device, Windows PC)."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Detected operating system or device platform."
+        },
+        "isCreationDevice": {
+          "type": "boolean",
+          "description": "True if this device was used when the account was created."
+        },
+        "videoCount": {
+          "type": "number",
+          "description": "Count of auto-indexed device videos."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the device was first registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the device record was last updated."
+        },
+        "lastScannedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest automatic device video scan."
+        }
+      },
+      "required": [
+        "deviceId",
+        "uid",
+        "deviceName",
+        "platform",
+        "isCreationDevice",
+        "videoCount",
+        "createdAt",
+        "updatedAt",
+        "lastScannedAt"
+      ]
+    },
+    "AccountDeviceVideo": {
+      "title": "AccountDeviceVideo",
+      "description": "Lightweight metadata index for a video automatically discovered on an account device.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic or UUID video document identifier."
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication owner UID."
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent registered device ID."
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the source device."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Formatted video title."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Original video filename."
+        },
+        "extension": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Uppercase container extension (e.g., MP4, WEBM)."
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Video MIME type."
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Video file size in bytes."
+        },
+        "duration": {
+          "type": "number",
+          "description": "Video duration in seconds."
+        },
+        "width": {
+          "type": "number",
+          "description": "Video pixel width."
+        },
+        "height": {
+          "type": "number",
+          "description": "Video pixel height."
+        },
+        "folderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Folder name on the source device."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["device-handle", "device-opfs", "local", "sample"],
+          "description": "Storage origin type on the device."
+        },
+        "relativeKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "Optional relative path key on the source device."
+        },
+        "modifiedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of file modification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when indexed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "videoId",
+        "uid",
+        "deviceId",
+        "deviceName",
+        "title",
+        "fileName",
+        "extension",
+        "mimeType",
+        "sizeBytes",
+        "duration",
+        "width",
+        "height",
+        "folderName",
+        "sourceType",
+        "modifiedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user profile document strictly owned by and isolated to the verified Firebase user."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/AccountDevice" },
+      "description": "Devices associated with the verified user account for automatic device video listing."
+    },
+    "/users/{userId}/devices/{deviceId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/AccountDeviceVideo" },
+      "description": "Lightweight video metadata entries automatically discovered on each account device."
     }
   }
 }

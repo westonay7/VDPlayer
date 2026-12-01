@@ -9,10 +9,8 @@ import {
   Shield,
   Sliders,
   Sparkles,
-  Upload,
   AlertCircle,
   LogIn,
-  RefreshCw,
   Settings,
   UserCheck,
   Wifi,
@@ -21,7 +19,6 @@ import {
 import { usePlayer } from '../context/PlayerContext';
 import { BrandLogo } from './BrandLogo';
 import { AuthAccountView } from './AuthAccountView';
-import { supportsWebkitDirectoryFallback } from '../utils/deviceLibrary';
 
 const SLIDES = [
   {
@@ -71,9 +68,7 @@ export const OnboardingFlow: React.FC = () => {
     launchStage,
     setLaunchStage,
     completeOnboarding,
-    importFiles,
-    connectDeviceFolder,
-    importStarterSamples,
+    runAutomaticDeviceDiscovery,
     isScanning,
     scanStatus,
     videos,
@@ -92,14 +87,11 @@ export const OnboardingFlow: React.FC = () => {
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
   const [persistStatus, setPersistStatus] = useState<'granted' | 'prompt' | 'unavailable'>('prompt');
-  const [mediaAccessStatus, setMediaAccessStatus] = useState<'prompt' | 'granted' | 'denied'>('prompt');
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [scanFinished, setScanFinished] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
   const cancelledRef = useRef(false);
 
   useEffect(() => {
@@ -155,13 +147,11 @@ export const OnboardingFlow: React.FC = () => {
     }
   };
 
-  const handleScanLocalAndSamples = async (includeSamples: boolean) => {
+  const handleAutomaticOnboardingScan = async () => {
     cancelledRef.current = false;
     setScanFinished(false);
     setLaunchStage('scanning');
-    if (includeSamples) {
-      await importStarterSamples();
-    }
+    await runAutomaticDeviceDiscovery({ fromUserGesture: true, requestPermissions: true });
     if (!cancelledRef.current) {
       setScanFinished(true);
       window.setTimeout(() => {
@@ -169,50 +159,6 @@ export const OnboardingFlow: React.FC = () => {
           completeOnboarding();
         }
       }, 950);
-    }
-  };
-
-  const handleConnectDeviceAccess = async () => {
-    const res = await connectDeviceFolder();
-    if (res.ok) {
-      setMediaAccessStatus('granted');
-      setLaunchStage('scanning');
-      setScanFinished(true);
-      if ((res.count || 0) > 0) {
-        window.setTimeout(() => {
-          if (!cancelledRef.current) completeOnboarding();
-        }, 900);
-      }
-      return;
-    }
-    if (res.cancelled) {
-      setMediaAccessStatus('denied');
-      return;
-    }
-    if (res.fallbackNeeded) {
-      if (supportsWebkitDirectoryFallback()) {
-        folderInputRef.current?.click();
-      } else {
-        fileInputRef.current?.click();
-      }
-      return;
-    }
-    setMediaAccessStatus('denied');
-  };
-
-  const handleLocalImportChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    cancelledRef.current = false;
-    setMediaAccessStatus('granted');
-    setScanFinished(false);
-    setLaunchStage('scanning');
-    const imported = await importFiles(files);
-    setScanFinished(true);
-    if (imported.length > 0 && !cancelledRef.current) {
-      window.setTimeout(() => {
-        if (!cancelledRef.current) completeOnboarding();
-      }, 900);
     }
   };
 
@@ -289,12 +235,6 @@ export const OnboardingFlow: React.FC = () => {
               >
                 Get Started
                 <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => handleScanLocalAndSamples(true)}
-                className="min-h-[46px] sm:min-h-[48px] px-5 sm:px-6 py-3 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 hover:border-[#5145E5] text-sm font-semibold transition-colors whitespace-nowrap text-center"
-              >
-                Quick Start with Sample Library
               </button>
               {!profile.signedIn && (
                 <button
@@ -523,23 +463,6 @@ export const OnboardingFlow: React.FC = () => {
             your device. Grant only what you need.
           </p>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.webm,.m4v,.3gp,.ts,.mpeg,.mpg"
-            className="hidden"
-            onChange={handleLocalImportChange}
-          />
-          <input
-            ref={folderInputRef}
-            type="file"
-            multiple
-            webkitdirectory=""
-            className="hidden"
-            onChange={handleLocalImportChange}
-          />
-
           <div className="mt-8 space-y-4">
             <div className="p-5 rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
@@ -548,55 +471,14 @@ export const OnboardingFlow: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-base">Auto-List Device Videos</h3>
-                    <span
-                      className={`text-xs font-medium ${
-                        mediaAccessStatus === 'granted'
-                          ? 'text-emerald-500'
-                          : mediaAccessStatus === 'denied'
-                            ? 'text-amber-500'
-                            : 'text-[#6E7080] dark:text-[#A8AAB8]'
-                      }`}
-                    >
-                      ·{' '}
-                      {mediaAccessStatus === 'granted'
-                        ? 'Granted'
-                        : mediaAccessStatus === 'denied'
-                          ? 'Permission Cancelled'
-                          : 'Recommended'}
-                    </span>
+                    <h3 className="font-semibold text-base">Automatic Device Video Discovery</h3>
+                    <span className="text-xs font-medium text-emerald-500">· Automatic</span>
                   </div>
                   <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1">
-                    Grant one-time access to your Videos, Movies, or Camera folder so VD Player
-                    automatically lists videos on this phone, tablet, or PC whenever you launch or sign in.
+                    VD Player automatically scans and lists playable videos stored on the device(s)
+                    used to create or sign into your account whenever you launch or sign in.
                   </p>
-                  {mediaAccessStatus === 'denied' && (
-                    <p className="mt-1.5 text-xs text-amber-500 inline-flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      Folder access wasn&apos;t granted. Tap Retry to select a folder, or choose individual files.
-                    </p>
-                  )}
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
-                <button
-                  onClick={handleConnectDeviceAccess}
-                  className="flex-1 sm:flex-initial justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
-                >
-                  {mediaAccessStatus === 'denied' ? (
-                    <RefreshCw className="w-4 h-4" />
-                  ) : (
-                    <FolderOpen className="w-4 h-4" />
-                  )}
-                  {mediaAccessStatus === 'denied' ? 'Retry Access' : 'Link Device Folder'}
-                </button>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 sm:flex-initial justify-center min-h-[44px] px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5"
-                >
-                  <Upload className="w-4 h-4" />
-                  Pick Files
-                </button>
               </div>
             </div>
 
@@ -704,13 +586,13 @@ export const OnboardingFlow: React.FC = () => {
               onClick={() => completeOnboarding()}
               className="min-h-[44px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-sm font-medium text-center"
             >
-              Continue with Empty Library
+              Open Dashboard
             </button>
             <button
-              onClick={() => handleScanLocalAndSamples(true)}
+              onClick={() => handleAutomaticOnboardingScan()}
               className="min-h-[48px] px-6 sm:px-7 py-3 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
-              Scan & Initialize Sample HD Library
+              Continue &amp; Auto-Scan Device
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -826,10 +708,10 @@ export const OnboardingFlow: React.FC = () => {
           )}
           {scanFinished && videos.length === 0 && (
             <button
-              onClick={() => setLaunchStage('permissions')}
+              onClick={() => setLaunchStage('welcome')}
               className="min-h-[44px] px-5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-sm font-medium"
             >
-              Choose Another Folder
+              Sign In or Create Account
             </button>
           )}
           {scanFinished && (

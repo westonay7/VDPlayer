@@ -325,7 +325,7 @@ export const PrivateVaultView: React.FC = () => {
             onClick={() => fileInputRef.current?.click()}
             className="min-h-[40px] px-4 py-2 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
-            <Upload className="w-3.5 h-3.5" /> Encrypt Local File
+            <Upload className="w-3.5 h-3.5" /> Encrypt File to Vault
           </button>
           <button
             onClick={() => setShowImportFromLibrary(true)}

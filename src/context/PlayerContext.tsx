@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  AccountDeviceSummary,
   AppRoute,
   BookmarkItem,
   DeviceFolderLink,
@@ -49,11 +50,21 @@ import {
 } from '../utils/mediaEngine';
 import {
   collectDeviceMediaFromDirectory,
+  collectDeviceMediaFromOPFS,
   createVideoItemFromDeviceHandle,
+  CurrentDeviceInfo,
+  getCurrentDeviceInfo,
+  getOpfsFileByRelativePath,
+  isDirectoryPickerAvailable,
+  isEmbeddedCrossOriginFrame,
+  markCurrentDeviceAsAccountCreationDevice,
   pickDeviceVideoDirectory,
   queryDirectoryReadPermission,
   requestDirectoryReadPermission,
+  SUPPORTED_AUDIO_EXTENSIONS,
+  SUPPORTED_VIDEO_EXTENSIONS,
 } from '../utils/deviceLibrary';
+import { isAudioMedia } from '../utils/formatters';
 import { parseSubtitleContent } from '../utils/subtitleParser';
 import { reload } from 'firebase/auth';
 import {
@@ -76,6 +87,8 @@ import {
 } from '../services/googleAuth';
 import {
   deleteFirestoreUserProfile,
+  fetchAccountDevicesAndVideosFromFirestore,
+  syncDeviceCatalogToFirestore,
   updateFirestoreLastSynced,
   updateFirestoreProfileName,
   updateFirestoreProfilePlan,
@@ -164,14 +177,20 @@ interface PlayerContextValue {
   updatePlaybackProgress: (videoId: string, position: number, duration: number) => Promise<void>;
   recordPlayStart: (video: VideoItem) => Promise<void>;
 
-  // Import, Scan & Zero-Copy Device Folders
+  // Automatic Device Discovery & Zero-Copy Device Folders
   isScanning: boolean;
   scanStatus: { current: number; total: number; label: string };
+  currentDeviceInfo: CurrentDeviceInfo;
+  accountDevices: AccountDeviceSummary[];
   deviceDirectories: DeviceFolderLink[];
   needsDeviceReconnect: boolean;
   deviceScanStatus: 'idle' | 'scanning' | 'ready' | 'needs-permission' | 'needs-folder-link';
   deviceLaunchPromptDismissed: boolean;
   dismissDeviceLaunchPrompt: () => void;
+  runAutomaticDeviceDiscovery: (options?: {
+    fromUserGesture?: boolean;
+    requestPermissions?: boolean;
+  }) => Promise<number>;
   connectDeviceFolder: () => Promise<{
     ok: boolean;
     cancelled?: boolean;
@@ -272,6 +291,10 @@ interface PlayerContextValue {
   inspectedVideo: VideoItem | null;
   setInspectedVideo: (v: VideoItem | null) => void;
 
+  // Global Cast Dialog trigger (header Cast button)
+  castDialogOpen: boolean;
+  setCastDialogOpen: (open: boolean) => void;
+
   // Toasts
   toasts: ToastMessage[];
   showToast: (text: string, tone?: 'info' | 'success' | 'error') => void;
@@ -307,9 +330,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [playerDisplayMode, setPlayerDisplayMode] = useState<'fullscreen' | 'floating' | 'closed'>('closed');
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
   const [inspectedVideo, setInspectedVideo] = useState<VideoItem | null>(null);
+  const [castDialogOpen, setCastDialogOpen] = useState(false);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState({ current: 0, total: 0, label: '' });
+  const currentDeviceInfo = useMemo(() => getCurrentDeviceInfo(), []);
+  const [accountDevices, setAccountDevices] = useState<AccountDeviceSummary[]>([]);
   const [deviceDirectories, setDeviceDirectories] = useState<DeviceFolderLink[]>([]);
   const [needsDeviceReconnect, setNeedsDeviceReconnect] = useState(false);
   const [deviceScanStatus, setDeviceScanStatus] = useState<
@@ -335,12 +361,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const shuffleHistoryRef = useRef<number[]>([]);
   const initialAutoSyncedRef = useRef(false);
   const launchPickerAttemptedRef = useRef(false);
+  const gesturePickerAttemptedRef = useRef(false);
   const prevSignedInRef = useRef(false);
   const verificationCheckInFlightRef = useRef<Promise<{
     ok: boolean;
     verified: boolean;
     error?: string;
   }> | null>(null);
+  const deviceSyncInFlightRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     videosRef.current = videos;
@@ -682,10 +710,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, []);
 
-  const completeOnboarding = useCallback(async () => {
-    await updatePreferences({ onboardingCompleted: true });
-    setLaunchStage('ready');
-  }, [updatePreferences]);
 
   const createFolder = useCallback(
     async (name: string): Promise<FolderItem> => {
@@ -781,7 +805,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             entry.file,
             folder.id,
             folder.name,
-            relKey
+            relKey,
+            'device-handle',
+            {
+              deviceId: currentDeviceInfo.deviceId,
+              deviceName: currentDeviceInfo.deviceName,
+            }
           );
           await dbService.saveDeviceFileHandle(item.id, entry.fileHandle);
           await dbService.saveVideo(item);
@@ -1032,46 +1061,257 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [refreshStorageEstimate, showToast]
   );
 
-  // Automatically request access & list videos from device folders on app launch
+  const indexOpfsStorage = useCallback(async (): Promise<number> => {
+    try {
+      const { videos: discovered, subtitles: discoveredSubs } = await collectDeviceMediaFromOPFS();
+      const folderCache = new Map<string, FolderItem>();
+      foldersRef.current.forEach((f) => folderCache.set(f.name.toLowerCase(), f));
+
+      const existingByRelKey = new Map<string, VideoItem>();
+      videosRef.current.forEach((v) => {
+        if (v.relativeKey) existingByRelKey.set(v.relativeKey, v);
+      });
+
+      const trashedRelKeys = new Set(
+        trashRef.current
+          .map((t) => t.video.relativeKey)
+          .filter((k): k is string => Boolean(k))
+      );
+
+      const seenRelKeys = new Set<string>();
+      const newlyCreated: VideoItem[] = [];
+      const newFolders: FolderItem[] = [];
+      const newSubs: SubtitleTrack[] = [];
+
+      for (const entry of discovered) {
+        const folderDisplayName = entry.folderName || 'Device Storage';
+        let folder = folderCache.get(folderDisplayName.toLowerCase());
+        if (!folder) {
+          folder = {
+            id: `folder-${crypto.randomUUID()}`,
+            name: folderDisplayName,
+            path: `/Device/${folderDisplayName}`,
+            createdAt: Date.now(),
+            isHidden: false,
+            isExcluded: false,
+          };
+          await dbService.saveFolder(folder);
+          folderCache.set(folderDisplayName.toLowerCase(), folder);
+          newFolders.push(folder);
+        }
+        if (folder.isExcluded) continue;
+
+        const relKey = `opfs::${entry.relativePath}`;
+        seenRelKeys.add(relKey);
+        if (trashedRelKeys.has(relKey) || existingByRelKey.has(relKey)) continue;
+
+        const item = await createVideoItemFromDeviceHandle(
+          entry.file,
+          folder.id,
+          folder.name,
+          relKey,
+          'device-opfs',
+          {
+            deviceId: currentDeviceInfo.deviceId,
+            deviceName: currentDeviceInfo.deviceName,
+          }
+        );
+        await dbService.saveVideo(item);
+        newlyCreated.push(item);
+
+        const stem = entry.file.name.replace(/\.[^/.]+$/, '').toLowerCase();
+        const matchingSubs = discoveredSubs.filter((sf) => sf.stemLower === stem);
+        for (const sf of matchingSubs) {
+          const text = await sf.file.text();
+          const parsed = parseSubtitleContent(text, sf.file.name);
+          if (parsed.cues.length > 0) {
+            const track: SubtitleTrack = {
+              id: `sub-${crypto.randomUUID()}`,
+              videoId: item.id,
+              label: sf.file.name,
+              language: 'und',
+              format: parsed.format,
+              cues: parsed.cues,
+            };
+            await dbService.saveSubtitleTrack(track);
+            newSubs.push(track);
+          }
+        }
+      }
+
+      const removedIds = new Set<string>();
+      if (discovered.length < 1200) {
+        for (const v of videosRef.current) {
+          if (v.sourceType === 'device-opfs' && v.relativeKey && !seenRelKeys.has(v.relativeKey)) {
+            removedIds.add(v.id);
+            await dbService.deleteVideoMeta(v.id);
+          }
+        }
+      }
+
+      if (newFolders.length > 0) setFolders((prev) => [...prev, ...newFolders]);
+      if (newlyCreated.length > 0 || removedIds.size > 0) {
+        setVideos((prev) => [
+          ...newlyCreated,
+          ...prev.filter((v) => !removedIds.has(v.id)),
+        ]);
+      }
+      if (newSubs.length > 0) setSubtitles((prev) => [...prev, ...newSubs]);
+      return discovered.length;
+    } catch {
+      return 0;
+    }
+  }, [currentDeviceInfo.deviceId, currentDeviceInfo.deviceName]);
+
+  const syncAccountDeviceCatalogAndFetch = useCallback(async () => {
+    const fbUser = firebaseAuth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) {
+      setAccountDevices([]);
+      return;
+    }
+    if (deviceSyncInFlightRef.current) {
+      return deviceSyncInFlightRef.current;
+    }
+    const task = (async () => {
+      try {
+        const latestDeviceInfo = getCurrentDeviceInfo();
+        await syncDeviceCatalogToFirestore({
+          uid: fbUser.uid,
+          deviceId: latestDeviceInfo.deviceId,
+          deviceName: latestDeviceInfo.deviceName,
+          platform: latestDeviceInfo.platform,
+          isCreationDevice: latestDeviceInfo.isCreationDevice,
+          videos: videosRef.current,
+        });
+
+        const { devices, remoteVideos } = await fetchAccountDevicesAndVideosFromFirestore(
+          fbUser.uid,
+          latestDeviceInfo.deviceId
+        );
+        setAccountDevices(devices);
+        setVideos((prev) => {
+          const localOnly = prev.filter((v) => v.sourceType !== 'remote-device');
+          if (remoteVideos.length === 0) return localOnly;
+          return [...localOnly, ...remoteVideos];
+        });
+      } catch (err) {
+        console.error('Device catalog sync notice:', err);
+      } finally {
+        deviceSyncInFlightRef.current = null;
+      }
+    })();
+    deviceSyncInFlightRef.current = task;
+    return task;
+  }, []);
+
+  const runAutomaticDeviceDiscovery = useCallback(
+    async (options?: { fromUserGesture?: boolean; requestPermissions?: boolean }): Promise<number> => {
+      const opfsCount = await indexOpfsStorage();
+      const dirRes = await syncAllDeviceDirectories(Boolean(options?.requestPermissions));
+
+      if (
+        options?.fromUserGesture &&
+        !gesturePickerAttemptedRef.current &&
+        !isEmbeddedCrossOriginFrame() &&
+        isDirectoryPickerAvailable()
+      ) {
+        const existingDirs = await dbService.getAllDeviceDirectories();
+        if (existingDirs.length === 0) {
+          gesturePickerAttemptedRef.current = true;
+          const picked = await pickDeviceVideoDirectory();
+          if (picked.handle) {
+            const perm = await queryDirectoryReadPermission(picked.handle);
+            if (perm === 'granted' || (await requestDirectoryReadPermission(picked.handle)) === 'granted') {
+              await linkDirectoryHandle(picked.handle, false);
+            }
+          }
+        }
+      }
+
+      if (firebaseAuth.currentUser?.emailVerified) {
+        await syncAccountDeviceCatalogAndFetch();
+      }
+      return opfsCount + dirRes.syncedCount;
+    },
+    [indexOpfsStorage, syncAllDeviceDirectories, linkDirectoryHandle, syncAccountDeviceCatalogAndFetch]
+  );
+
+  const completeOnboarding = useCallback(async () => {
+    await updatePreferences({ onboardingCompleted: true });
+    setLaunchStage('ready');
+    void runAutomaticDeviceDiscovery({ fromUserGesture: true, requestPermissions: true });
+  }, [updatePreferences, runAutomaticDeviceDiscovery]);
+
+  // Automatically request access & list videos from OPFS + device folders on app launch
   useEffect(() => {
     if (!isHydrated) return;
     if (!initialAutoSyncedRef.current) {
       initialAutoSyncedRef.current = true;
-      if (preferences.autoScanOnLaunch !== false) {
-        // Pass requestPermissions = true so existing linked handles immediately re-request access when permitted
-        syncAllDeviceDirectories(true);
-      } else {
-        dbService
-          .getAllDeviceDirectories()
-          .then(async (entries) => {
+      (async () => {
+        await indexOpfsStorage();
+        if (preferences.autoScanOnLaunch !== false) {
+          await syncAllDeviceDirectories(true);
+        } else {
+          try {
+            const entries = await dbService.getAllDeviceDirectories();
             if (entries.length === 0) {
               setDeviceDirectories([]);
               setNeedsDeviceReconnect(false);
               setDeviceScanStatus('needs-folder-link');
-              return;
+            } else {
+              const links: DeviceFolderLink[] = [];
+              for (const entry of entries) {
+                const perm = await queryDirectoryReadPermission(entry.handle);
+                links.push({
+                  id: entry.id,
+                  name: entry.name,
+                  linkedAt: entry.linkedAt,
+                  lastSyncedAt: entry.lastSyncedAt,
+                  permission: perm === 'granted' ? 'granted' : 'prompt',
+                });
+              }
+              const needsReconnect = links.some((l) => l.permission !== 'granted');
+              setDeviceDirectories(links);
+              setNeedsDeviceReconnect(needsReconnect);
+              setDeviceScanStatus(needsReconnect ? 'needs-permission' : 'ready');
             }
-            const links: DeviceFolderLink[] = [];
-            for (const entry of entries) {
-              const perm = await queryDirectoryReadPermission(entry.handle);
-              links.push({
-                id: entry.id,
-                name: entry.name,
-                linkedAt: entry.linkedAt,
-                lastSyncedAt: entry.lastSyncedAt,
-                permission: perm === 'granted' ? 'granted' : 'prompt',
-              });
-            }
-            const needsReconnect = links.some((l) => l.permission !== 'granted');
-            setDeviceDirectories(links);
-            setNeedsDeviceReconnect(needsReconnect);
-            setDeviceScanStatus(needsReconnect ? 'needs-permission' : 'ready');
-          })
-          .catch(() => {});
-      }
+          } catch {
+            // ignore
+          }
+        }
+        if (firebaseAuth.currentUser?.emailVerified) {
+          await syncAccountDeviceCatalogAndFetch();
+        }
+      })();
     }
-  }, [isHydrated, preferences.autoScanOnLaunch, syncAllDeviceDirectories]);
+  }, [
+    isHydrated,
+    preferences.autoScanOnLaunch,
+    indexOpfsStorage,
+    syncAllDeviceDirectories,
+    syncAccountDeviceCatalogAndFetch,
+  ]);
 
-  // On ready launch with no linked device folders yet, attempt File System Access API request once
+  // Silently re-grant persisted folder handles on the first pointer/key interaction when needed
+  useEffect(() => {
+    if (!isHydrated || !needsDeviceReconnect) return;
+    let handled = false;
+    const handleFirstInteraction = () => {
+      if (handled) return;
+      handled = true;
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+      void syncAllDeviceDirectories(true).then(() => syncAccountDeviceCatalogAndFetch());
+    };
+    window.addEventListener('pointerdown', handleFirstInteraction, { once: true });
+    window.addEventListener('keydown', handleFirstInteraction, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+  }, [isHydrated, needsDeviceReconnect, syncAllDeviceDirectories, syncAccountDeviceCatalogAndFetch]);
+
+  // On ready launch with no linked device folders yet, attempt top-level File System Access API request once
   useEffect(() => {
     if (!isHydrated || launchStage !== 'ready' || launchPickerAttemptedRef.current) return;
     if (preferences.autoScanOnLaunch === false) return;
@@ -1079,45 +1319,69 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     (async () => {
       const existing = await dbService.getAllDeviceDirectories();
-      if (existing.length > 0) return;
+      if (existing.length > 0 || isEmbeddedCrossOriginFrame()) return;
 
       const picked = await pickDeviceVideoDirectory();
       if (picked.handle) {
         const perm = await queryDirectoryReadPermission(picked.handle);
         if (perm === 'granted' || (await requestDirectoryReadPermission(picked.handle)) === 'granted') {
           await linkDirectoryHandle(picked.handle, true);
+          if (firebaseAuth.currentUser?.emailVerified) {
+            await syncAccountDeviceCatalogAndFetch();
+          }
           return;
         }
       }
-      if (picked.cancelled) {
-        setDeviceScanStatus('needs-folder-link');
-        return;
-      }
-      // Browser requires user gesture or fallback picker -> surface interactive prompt in LibraryView
       setDeviceScanStatus('needs-folder-link');
     })();
-  }, [isHydrated, launchStage, preferences.autoScanOnLaunch, linkDirectoryHandle]);
+  }, [
+    isHydrated,
+    launchStage,
+    preferences.autoScanOnLaunch,
+    linkDirectoryHandle,
+    syncAccountDeviceCatalogAndFetch,
+  ]);
 
+  // Automatically scan device storage & sync registered device videos when signed in after launch
   useEffect(() => {
+    if (!isHydrated) return;
     if (profile.signedIn && !prevSignedInRef.current) {
       prevSignedInRef.current = true;
-      syncAllDeviceDirectories(false);
+      if (initialAutoSyncedRef.current) {
+        void syncAccountDeviceCatalogAndFetch();
+      } else {
+        void runAutomaticDeviceDiscovery({ fromUserGesture: false, requestPermissions: false });
+      }
     } else if (!profile.signedIn) {
       prevSignedInRef.current = false;
+      setAccountDevices([]);
+      setVideos((prev) => prev.filter((v) => v.sourceType !== 'remote-device'));
     }
-  }, [profile.signedIn, syncAllDeviceDirectories]);
+  }, [isHydrated, profile.signedIn, runAutomaticDeviceDiscovery, syncAccountDeviceCatalogAndFetch]);
+
+  // Auto-refresh device folders/OPFS silently when app regains focus
+  useEffect(() => {
+    if (!isHydrated || preferences.autoScanOnLaunch === false) return;
+    const onFocus = () => {
+      void indexOpfsStorage().then(() => syncAllDeviceDirectories(false));
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [isHydrated, preferences.autoScanOnLaunch, indexOpfsStorage, syncAllDeviceDirectories]);
 
   const importFiles = useCallback(
     async (files: FileList | File[], targetFolderName?: string): Promise<VideoItem[]> => {
       const fileArray = Array.from(files);
-      const videoExtensions = new Set([
-        'mp4', 'mkv', 'avi', 'mov', 'flv', 'wmv', 'webm', 'm4v', '3gp', 'ts', 'mpeg', 'mpg', 'ogv',
-      ]);
       const subtitleExtensions = new Set(['srt', 'vtt', 'ass', 'ssa', 'sub']);
 
       const mediaFiles = fileArray.filter((f) => {
         const ext = f.name.split('.').pop()?.toLowerCase() || '';
-        return f.type.startsWith('video/') || videoExtensions.has(ext);
+        return (
+          f.type.startsWith('video/') ||
+          f.type.startsWith('audio/') ||
+          SUPPORTED_VIDEO_EXTENSIONS.has(ext) ||
+          SUPPORTED_AUDIO_EXTENSIONS.has(ext)
+        );
       });
 
       const subFiles = fileArray.filter((f) => {
@@ -1126,7 +1390,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       if (mediaFiles.length === 0) {
-        showToast('No supported video files found in selection', 'error');
+        showToast('No supported video or music files found in selection', 'error');
         return [];
       }
 
@@ -1162,7 +1426,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
           if (folder.isExcluded) continue;
 
-          const item = await createVideoItemFromFile(file, folder.id, folder.name);
+          const item = await createVideoItemFromFile(file, folder.id, folder.name, {
+            deviceId: currentDeviceInfo.deviceId,
+            deviceName: currentDeviceInfo.deviceName,
+          });
           await dbService.saveVideoBlob(item.id, file);
           await dbService.saveVideo(item);
           imported.push(item);
@@ -1268,10 +1535,27 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       let srcUrl = video.streamUrl || '';
       let isObjectUrl = false;
 
-      if (video.sourceType === 'device-handle') {
+      if (video.sourceType === 'remote-device') {
+        showToast(
+          `"${video.title}" is stored locally on ${video.deviceName || 'another account device'}. Open VD Player on that device to play it.`,
+          'info'
+        );
+        return;
+      }
+
+      if (video.sourceType === 'device-opfs') {
+        const relPath = video.relativeKey?.replace(/^opfs::/, '') || '';
+        const opfsFile = relPath ? await getOpfsFileByRelativePath(relPath) : null;
+        if (!opfsFile) {
+          showToast('Video file is no longer present in device storage', 'error');
+          return;
+        }
+        srcUrl = URL.createObjectURL(opfsFile);
+        isObjectUrl = true;
+      } else if (video.sourceType === 'device-handle') {
         const handle = await dbService.getDeviceFileHandle(video.id);
         if (!handle) {
-          showToast('Device video handle missing. Reconnect your device folder.', 'error');
+          showToast('Device video handle missing.', 'error');
           return;
         }
         try {
@@ -1293,7 +1577,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           srcUrl = URL.createObjectURL(file);
           isObjectUrl = true;
         } catch {
-          showToast('Could not read video from device folder. Reconnect folder.', 'error');
+          showToast('Could not read video from device folder.', 'error');
           return;
         }
       } else if (video.sourceType !== 'stream') {
@@ -1369,17 +1653,20 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         cleanUrl.split('/').pop()?.split('?')[0] ||
         'Network Stream';
 
+      const isAudioStream = isAudioMedia({ streamUrl: cleanUrl });
       const streamVideo: VideoItem = {
         id: `stream-${btoa(cleanUrl).slice(0, 16)}`,
         title: derivedTitle,
         fileName: derivedTitle,
-        extension: protocol === 'HLS' ? 'M3U8' : protocol === 'DASH' ? 'MPD' : 'STREAM',
+        extension: protocol === 'HLS' ? 'M3U8' : protocol === 'DASH' ? 'MPD' : isAudioStream ? 'AUDIO' : 'STREAM',
         mimeType:
           protocol === 'HLS'
             ? 'application/vnd.apple.mpegurl'
             : protocol === 'DASH'
               ? 'application/dash+xml'
-              : 'video/mp4',
+              : isAudioStream
+                ? 'audio/mpeg'
+                : 'video/mp4',
         sizeBytes: 0,
         duration: 0,
         width: 0,
@@ -1394,6 +1681,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isFavorite: false,
         sourceType: 'stream',
         streamUrl: cleanUrl,
+        mediaType: isAudioStream ? 'audio' : 'video',
       };
 
       const existingDuplicates = streamHistory.filter((i) => i.url === cleanUrl);
@@ -2274,7 +2562,18 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!vid) return;
 
       let blob: Blob | undefined;
-      if (vid.sourceType === 'device-handle') {
+      if (vid.sourceType === 'remote-device') {
+        showToast(
+          `Move "${vid.title}" on ${vid.deviceName || 'its original device'} to encrypt it.`,
+          'info'
+        );
+        return;
+      }
+      if (vid.sourceType === 'device-opfs') {
+        const relPath = vid.relativeKey?.replace(/^opfs::/, '') || '';
+        const opfsFile = relPath ? await getOpfsFileByRelativePath(relPath) : null;
+        if (opfsFile) blob = opfsFile;
+      } else if (vid.sourceType === 'device-handle') {
         const handle = await dbService.getDeviceFileHandle(videoId);
         if (handle) {
           blob = await handle.getFile();
@@ -2584,9 +2883,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     ): Promise<{ ok: boolean; verificationSent?: boolean; error?: string; errorCode?: string }> => {
       setAuthBusy(true);
       try {
+        markCurrentDeviceAsAccountCreationDevice();
         await registerWithEmailAndSendVerification(name, email, password);
         const cleanEmail = email.trim().toLowerCase();
         setPendingVerificationEmail(cleanEmail);
+        void runAutomaticDeviceDiscovery({ fromUserGesture: false, requestPermissions: false });
         showToast(`Verification email sent to ${cleanEmail}`, 'success');
         return { ok: true, verificationSent: true };
       } catch (err) {
@@ -2599,7 +2900,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAuthBusy(false);
       }
     },
-    [showToast]
+    [runAutomaticDeviceDiscovery, showToast]
   );
 
   const resendVerificationEmail = useCallback(async () => {
@@ -2634,6 +2935,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (!sessionRes.ok) {
           return { ok: false, verified: false, error: sessionRes.error };
         }
+        void runAutomaticDeviceDiscovery({ fromUserGesture: false, requestPermissions: true });
         setGmailAuthorizedNotice({ ok: true, email: status.email || '', accountReady: true });
         showToast('Gmail Authorized! Welcome to VD Player', 'success');
         return { ok: true, verified: true };
@@ -2646,7 +2948,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     })();
     verificationCheckInFlightRef.current = run;
     return run;
-  }, [exchangeFirebaseSession, showToast]);
+  }, [exchangeFirebaseSession, runAutomaticDeviceDiscovery, showToast]);
 
   // Automatically re-check verification status on focus, visibility change, and 5s interval
   useEffect(() => {
@@ -2719,6 +3021,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (!sessionRes.ok) {
           return { ok: false, error: sessionRes.error };
         }
+        void runAutomaticDeviceDiscovery({ fromUserGesture: false, requestPermissions: true });
         showToast(`Signed in as ${fbRes.user.displayName || email}`, 'success');
         return { ok: true };
       } catch (err) {
@@ -2731,7 +3034,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAuthBusy(false);
       }
     },
-    [exchangeFirebaseSession, showToast]
+    [exchangeFirebaseSession, runAutomaticDeviceDiscovery, showToast]
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -2746,6 +3049,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!sessionRes.ok) {
         return { ok: false, error: sessionRes.error };
       }
+      void runAutomaticDeviceDiscovery({ fromUserGesture: false, requestPermissions: true });
       showToast(`Signed in as ${user.displayName || user.email || 'Google User'}`, 'success');
       return { ok: true };
     } catch (err) {
@@ -2753,7 +3057,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } finally {
       setAuthBusy(false);
     }
-  }, [exchangeFirebaseSession, showToast]);
+  }, [exchangeFirebaseSession, runAutomaticDeviceDiscovery, showToast]);
 
   const sendPasswordReset = useCallback(
     async (email: string): Promise<{ ok: boolean; error?: string }> => {
@@ -3169,11 +3473,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       recordPlayStart,
       isScanning,
       scanStatus,
+      currentDeviceInfo,
+      accountDevices,
       deviceDirectories,
       needsDeviceReconnect,
       deviceScanStatus,
       deviceLaunchPromptDismissed,
       dismissDeviceLaunchPrompt,
+      runAutomaticDeviceDiscovery,
       connectDeviceFolder,
       reconnectDeviceDirectories,
       syncAllDeviceDirectories,
@@ -3235,6 +3542,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       deleteAccount,
       inspectedVideo,
       setInspectedVideo,
+      castDialogOpen,
+      setCastDialogOpen,
       toasts,
       showToast,
     }),
@@ -3287,11 +3596,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       recordPlayStart,
       isScanning,
       scanStatus,
+      currentDeviceInfo,
+      accountDevices,
       deviceDirectories,
       needsDeviceReconnect,
       deviceScanStatus,
       deviceLaunchPromptDismissed,
       dismissDeviceLaunchPrompt,
+      runAutomaticDeviceDiscovery,
       connectDeviceFolder,
       reconnectDeviceDirectories,
       syncAllDeviceDirectories,
@@ -3352,6 +3664,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       restoreAccountData,
       deleteAccount,
       inspectedVideo,
+      castDialogOpen,
       toasts,
       showToast,
     ]

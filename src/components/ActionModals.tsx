@@ -16,7 +16,7 @@ export const AddToPlaylistModal: React.FC<{
       <div className="max-w-md w-full max-h-[88dvh] overflow-y-auto bg-white dark:bg-[#1B1D26] rounded-2xl border border-black/10 dark:border-white/10 p-4 sm:p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-display text-lg font-bold">
-            Add {videoIds.length} Video{videoIds.length === 1 ? '' : 's'} to Playlist
+            Add {videoIds.length} Item{videoIds.length === 1 ? '' : 's'} to Playlist
           </h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">
             <X className="w-4 h-4" />

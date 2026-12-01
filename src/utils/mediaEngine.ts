@@ -1,5 +1,5 @@
 import { SubtitleTrack, VideoItem } from '../types/vdplayer';
-import { detectExtensionFromName } from './formatters';
+import { AUDIO_EXTENSIONS, detectExtensionFromName, isAudioMedia } from './formatters';
 import { parseSubtitleContent } from './subtitleParser';
 
 export interface ExtractedVideoMeta {
@@ -109,6 +109,127 @@ export function createFallbackThumbnail(title: string): string {
   ctx.font = '600 20px sans-serif';
   ctx.fillText(title.slice(0, 28), 28, 226);
   return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+export function parseAudioTitleAndArtist(fileName: string): { title: string; artist?: string } {
+  const base = fileName.replace(/\.[^/.]+$/, '').replace(/_/g, ' ').trim();
+  const sepIdx = base.indexOf(' - ');
+  if (sepIdx > 0 && sepIdx < base.length - 3) {
+    const artist = base.slice(0, sepIdx).trim();
+    const title = base.slice(sepIdx + 3).trim();
+    if (artist && title) {
+      return { title, artist };
+    }
+  }
+  return { title: base.replace(/[-]+/g, ' ').trim() || fileName };
+}
+
+export function createAudioFallbackCover(title: string, artist?: string): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = 360;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  const palette = [
+    ['#132A22', '#22C55E'],
+    ['#181E2E', '#38BDF8'],
+    ['#1D1A2F', '#8B5CF6'],
+    ['#261B23', '#EC4899'],
+    ['#231F16', '#F59E0B'],
+  ];
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = (hash * 31 + title.charCodeAt(i)) | 0;
+  }
+  const [c1, c2] = palette[Math.abs(hash) % palette.length];
+
+  const grad = ctx.createLinearGradient(0, 0, 360, 360);
+  grad.addColorStop(0, '#141416');
+  grad.addColorStop(0.55, c1);
+  grad.addColorStop(1, c2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 360, 360);
+
+  // Studio vinyl ring motif
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(180, 150, 74, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(180, 150, 44, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath();
+  ctx.arc(180, 150, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Equalizer wave bars
+  for (let i = 0; i < 12; i++) {
+    const h = 10 + ((Math.abs(hash + i * 17) % 5) + 1) * 7;
+    ctx.fillStyle = i % 3 === 0 ? '#22C55E' : 'rgba(255,255,255,0.55)';
+    ctx.fillRect(102 + i * 13, 272 - h, 7, h);
+  }
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 22px sans-serif';
+  ctx.fillText(title.slice(0, 22), 28, 316);
+  if (artist) {
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = '500 15px sans-serif';
+    ctx.fillText(artist.slice(0, 28), 28, 340);
+  }
+  return canvas.toDataURL('image/jpeg', 0.84);
+}
+
+export async function extractAudioMetadataAndCover(
+  fileOrBlob: Blob,
+  titleHint: string
+): Promise<ExtractedVideoMeta & { artist?: string }> {
+  const parsed = parseAudioTitleAndArtist(titleHint);
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(fileOrBlob);
+    const audio = document.createElement('audio');
+    audio.preload = 'metadata';
+
+    let resolved = false;
+    const finish = (duration: number) => {
+      if (resolved) return;
+      resolved = true;
+      URL.revokeObjectURL(objectUrl);
+      audio.removeAttribute('src');
+      audio.load();
+      const bitrateKbps =
+        duration > 0 ? Math.round((fileOrBlob.size * 8) / (duration * 1000)) : undefined;
+      resolve({
+        duration,
+        width: 0,
+        height: 0,
+        thumbnailDataUrl: createAudioFallbackCover(parsed.title, parsed.artist),
+        bitrateKbps,
+        artist: parsed.artist,
+      });
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      finish(Number.isFinite(audio.duration) ? audio.duration : 0);
+    }, 4500);
+
+    audio.onloadedmetadata = () => {
+      window.clearTimeout(timeoutId);
+      finish(Number.isFinite(audio.duration) ? audio.duration : 0);
+    };
+
+    audio.onerror = () => {
+      window.clearTimeout(timeoutId);
+      finish(0);
+    };
+
+    audio.src = objectUrl;
+  });
 }
 
 // Synthesizes a real playable WebM video clip with moving visuals + stereo harmonic audio
@@ -399,10 +520,48 @@ export async function generateStarterSampleVideos(
 export async function createVideoItemFromFile(
   file: File,
   folderId: string,
-  folderName: string
+  folderName: string,
+  deviceMeta?: { deviceId: string; deviceName: string }
 ): Promise<VideoItem> {
-  const meta = await extractVideoMetadataAndThumbnail(file, file.name);
   const ext = detectExtensionFromName(file.name);
+  const isAudio =
+    isAudioMedia({ mimeType: file.type, extension: ext, fileName: file.name }) ||
+    AUDIO_EXTENSIONS.has(ext.toLowerCase());
+
+  if (isAudio) {
+    const parsed = parseAudioTitleAndArtist(file.name);
+    const meta = await extractAudioMetadataAndCover(file, file.name);
+    return {
+      id: `aud-${crypto.randomUUID()}`,
+      title: parsed.title || file.name,
+      fileName: file.name,
+      extension: ext,
+      mimeType: file.type || `audio/${ext.toLowerCase() === 'mp3' ? 'mpeg' : ext.toLowerCase()}`,
+      sizeBytes: file.size,
+      duration: meta.duration,
+      width: 0,
+      height: 0,
+      bitrateKbps: meta.bitrateKbps,
+      videoCodec: 'Audio Track',
+      audioCodec: ext === 'MP3' ? 'MP3 Stereo' : ext === 'FLAC' ? 'FLAC Lossless' : `${ext} Stereo`,
+      audioChannels: 2,
+      folderId,
+      folderName,
+      thumbnailDataUrl: meta.thumbnailDataUrl,
+      createdAt: file.lastModified || Date.now(),
+      modifiedAt: file.lastModified || Date.now(),
+      playbackPosition: 0,
+      playCount: 0,
+      isFavorite: false,
+      sourceType: 'local',
+      deviceId: deviceMeta?.deviceId,
+      deviceName: deviceMeta?.deviceName,
+      mediaType: 'audio',
+      artist: parsed.artist,
+    };
+  }
+
+  const meta = await extractVideoMetadataAndThumbnail(file, file.name);
   const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
   return {
     id: `vid-${crypto.randomUUID()}`,
@@ -427,6 +586,9 @@ export async function createVideoItemFromFile(
     playCount: 0,
     isFavorite: false,
     sourceType: 'local',
+    deviceId: deviceMeta?.deviceId,
+    deviceName: deviceMeta?.deviceName,
+    mediaType: 'video',
   };
 }
 

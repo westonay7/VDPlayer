@@ -9,6 +9,7 @@ import {
   formatDuration,
   formatRelativeDate,
   getResolutionLabel,
+  isAudioMedia,
 } from '../utils/formatters';
 import { extractAudioWavFromBlob } from '../utils/mediaEngine';
 
@@ -75,19 +76,28 @@ export const VideoInfoModal: React.FC = () => {
     }
   };
 
+  const isAudio = isAudioMedia(v);
   const rows: Array<[string, string]> = [
     ['File Name', v.fileName],
+    ...(isAudio && v.artist ? [['Artist', v.artist] as [string, string]] : []),
     ['Container Format', v.extension],
     ['MIME Type', v.mimeType || 'Unknown'],
     ['File Size', formatBytes(v.sizeBytes)],
     ['Folder Location', `/Device/${v.folderName}`],
     ['Duration', formatDuration(v.duration)],
-    ['Resolution', v.width && v.height ? `${v.width} × ${v.height} (${getResolutionLabel(v.width, v.height)})` : 'Adaptive Stream'],
-    ['Frame Rate', v.fps ? `${v.fps} fps` : 'Standard'],
-    ['Video Codec', v.videoCodec || 'Browser Decoded'],
+    isAudio
+      ? ['Media Type', 'Music / Audio Track']
+      : [
+          'Resolution',
+          v.width && v.height
+            ? `${v.width} × ${v.height} (${getResolutionLabel(v.width, v.height)})`
+            : 'Adaptive Stream',
+        ],
+    ...(!isAudio ? [['Frame Rate', v.fps ? `${v.fps} fps` : 'Standard'] as [string, string]] : []),
+    ...(!isAudio ? [['Video Codec', v.videoCodec || 'Browser Decoded'] as [string, string]] : []),
     ['Audio Codec', v.audioCodec || 'Stereo Audio'],
     ['Audio Channels', v.audioChannels ? `${v.audioChannels} Channels` : '2 Channels'],
-    ['Subtitle Tracks', `${videoSubtitles.length} Saved External`],
+    ...(!isAudio ? [['Subtitle Tracks', `${videoSubtitles.length} Saved External`] as [string, string]] : []),
     ['Estimated Bitrate', formatBitrate(v.bitrateKbps)],
     ['Date Created', formatDateShort(v.createdAt)],
     ['Date Modified', formatDateShort(v.modifiedAt)],
@@ -114,7 +124,11 @@ export const VideoInfoModal: React.FC = () => {
 
         <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
           {v.thumbnailDataUrl && (
-            <div className="aspect-video w-full rounded-xl overflow-hidden bg-[#111218]">
+            <div
+              className={`${
+                isAudio ? 'w-44 h-44 mx-auto aspect-square' : 'aspect-video w-full'
+              } rounded-xl overflow-hidden bg-[#111218]`}
+            >
               <img
                 src={v.thumbnailDataUrl}
                 alt={v.title}
@@ -226,7 +240,7 @@ export const VideoInfoModal: React.FC = () => {
             className="min-h-[40px] px-5 py-2 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Play className="w-4 h-4 fill-white" />
-            Play Video
+            {isAudio ? 'Play Track' : 'Play Video'}
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 /**
  * Structural validation parity suite matching firebase-blueprint.json and firestore.rules
- * for the Dirty Dozen security payloads against /users/{userId}.
+ * for the Dirty Dozen security payloads against /users/{userId}, /devices/{deviceId}, and /videos/{videoId}.
  */
 
 export interface DirtyDozenCase {
@@ -143,5 +143,37 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     targetPath: '/admins/u1',
     operation: 'create',
     payload: { role: 'superadmin' },
+  },
+  {
+    id: 'DD-13',
+    description: 'Cross-user device list on /users/u2/devices by u1',
+    expected: 'PERMISSION_DENIED',
+    authUid: 'u1',
+    authEmailVerified: true,
+    authEmail: 'u1@example.com',
+    targetPath: '/users/u2/devices',
+    operation: 'list',
+  },
+  {
+    id: 'DD-14',
+    description: 'Orphaned device video create without parent device',
+    expected: 'PERMISSION_DENIED',
+    authUid: 'u1',
+    authEmailVerified: true,
+    authEmail: 'u1@example.com',
+    targetPath: '/users/u1/devices/missing_dev/videos/vid1',
+    operation: 'create',
+    payload: { videoId: 'vid1', uid: 'u1', deviceId: 'missing_dev' },
+  },
+  {
+    id: 'DD-15',
+    description: 'Shadow thumbnail blob field injection in device video doc',
+    expected: 'PERMISSION_DENIED',
+    authUid: 'u1',
+    authEmailVerified: true,
+    authEmail: 'u1@example.com',
+    targetPath: '/users/u1/devices/dev_1234/videos/vid1',
+    operation: 'create',
+    payload: { videoId: 'vid1', uid: 'u1', deviceId: 'dev_1234', thumbnailDataUrl: 'data:image/png;base64,...' },
   },
 ];

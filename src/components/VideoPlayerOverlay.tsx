@@ -17,6 +17,7 @@ import {
   Minimize,
   Minimize2,
   Moon,
+  Music,
   Pause,
   PictureInPicture2,
   Play,
@@ -39,7 +40,7 @@ import {
 import { usePlayer } from '../context/PlayerContext';
 import { audioEngine } from '../services/audioEngine';
 import { AspectRatioMode } from '../types/vdplayer';
-import { formatDuration } from '../utils/formatters';
+import { formatDuration, isAudioMedia } from '../utils/formatters';
 import {
   castDisconnect,
   castPlayOrPause,
@@ -232,13 +233,16 @@ export const VideoPlayerOverlay: React.FC = () => {
     gestureHudTimerRef.current = window.setTimeout(() => setGestureHud(null), 1100);
   }, []);
 
+  const [freqBars, setFreqBars] = useState<number[]>(() => Array(20).fill(12));
+  const isAudioTrack = activeSession ? isAudioMedia(activeSession.video) : false;
+
   const scheduleHideControls = useCallback(() => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    if (!isPlaying || activePanel !== 'none') return;
+    if (!isPlaying || activePanel !== 'none' || isAudioTrack) return;
     hideTimerRef.current = window.setTimeout(() => {
       setControlsVisible(false);
     }, (preferences.autoHideControlsSeconds || 4) * 1000);
-  }, [isPlaying, activePanel, preferences.autoHideControlsSeconds]);
+  }, [isPlaying, activePanel, preferences.autoHideControlsSeconds, isAudioTrack]);
 
   const saveCurrentProgressNow = useCallback(
     (overridePos?: number) => {
@@ -695,10 +699,10 @@ export const VideoPlayerOverlay: React.FC = () => {
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: activeSession.video.title,
-        artist: activeSession.video.folderName,
-        album: 'VD Player',
+        artist: activeSession.video.artist || activeSession.video.folderName,
+        album: activeSession.video.album || 'VD Player',
         artwork: activeSession.video.thumbnailDataUrl
-          ? [{ src: activeSession.video.thumbnailDataUrl, sizes: '480x270', type: 'image/jpeg' }]
+          ? [{ src: activeSession.video.thumbnailDataUrl, sizes: '480x480', type: 'image/jpeg' }]
           : [],
       });
 
@@ -772,6 +776,52 @@ export const VideoPlayerOverlay: React.FC = () => {
       videoRef.current.playbackRate = playbackSpeed;
     }
   }, [playbackSpeed]);
+
+  // Keep controls visible & animate live frequency bars when playing audio
+  useEffect(() => {
+    if (isAudioTrack) {
+      setControlsVisible(true);
+    }
+  }, [isAudioTrack, activeSession?.video.id]);
+
+  useEffect(() => {
+    const showAudioUi = Boolean(
+      activeSession &&
+        playerDisplayMode === 'fullscreen' &&
+        (isAudioTrack || preferences.equalizer.audioOnlyMode)
+    );
+    if (!showAudioUi || !isPlaying) {
+      setFreqBars(Array(20).fill(14));
+      return;
+    }
+
+    let rafId = 0;
+    const buffer = new Uint8Array(new ArrayBuffer(32));
+    let lastTick = 0;
+
+    const tick = (now: number) => {
+      if (now - lastTick >= 60) {
+        lastTick = now;
+        const ok = audioEngine.getFrequencyData(buffer);
+        const hasSignal = ok && buffer.some((v) => v > 4);
+        const nextBars: number[] = [];
+        for (let i = 0; i < 20; i++) {
+          if (hasSignal) {
+            const raw = buffer[i % buffer.length] || 0;
+            nextBars.push(Math.max(12, Math.min(100, Math.round((raw / 255) * 100))));
+          } else {
+            const wave = Math.sin(now * 0.006 + i * 0.55) * 28 + Math.cos(now * 0.004 + i) * 18;
+            nextBars.push(Math.max(14, Math.min(92, Math.round(48 + wave))));
+          }
+        }
+        setFreqBars(nextBars);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeSession, playerDisplayMode, isAudioTrack, preferences.equalizer.audioOnlyMode, isPlaying]);
 
   // Sleep Timer Countdown
   useEffect(() => {
@@ -1158,13 +1208,13 @@ export const VideoPlayerOverlay: React.FC = () => {
         </div>
       )}
 
-      {/* Video Stage */}
+      {/* Video / Audio Stage */}
       <div
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerUp}
         className={`relative flex-1 flex items-center justify-center overflow-hidden bg-black ${
-          isFloating ? 'aspect-video' : ''
+          isFloating ? (isAudioTrack ? 'px-3 py-2.5 bg-[#16171C]' : 'aspect-video') : ''
         }`}
       >
         <video
@@ -1172,7 +1222,13 @@ export const VideoPlayerOverlay: React.FC = () => {
           playsInline
           crossOrigin="anonymous"
           style={getVideoPresentationStyle()}
-          className={preferences.equalizer.audioOnlyMode && !isFloating ? 'opacity-0 pointer-events-none' : ''}
+          className={
+            (isAudioTrack || preferences.equalizer.audioOnlyMode) && !isFloating
+              ? 'opacity-0 pointer-events-none absolute w-px h-px'
+              : isAudioTrack && isFloating
+                ? 'hidden'
+                : ''
+          }
           onLoadedMetadata={(e) => {
             const v = e.currentTarget as MediaElementWithAudioTracks;
             const dur = Number.isFinite(v.duration) ? v.duration : 0;
@@ -1336,16 +1392,89 @@ export const VideoPlayerOverlay: React.FC = () => {
           }}
         />
 
-        {/* Audio-Only Mode Overlay */}
-        {preferences.equalizer.audioOnlyMode && !isFloating && (
-          <div className="absolute inset-0 bg-[#111218] flex flex-col items-center justify-center p-6 text-center pointer-events-none">
-            <div className="w-24 h-24 rounded-3xl bg-[#5145E5]/20 border border-[#5145E5]/40 flex items-center justify-center mb-4">
-              <Headphones className="w-11 h-11 text-[#766AF2]" />
+        {/* Floating Audio Mini-Player Info Card */}
+        {isFloating && isAudioTrack && (
+          <div className="w-full flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#242427] shrink-0 flex items-center justify-center">
+              {activeSession.video.thumbnailDataUrl ? (
+                <img
+                  src={activeSession.video.thumbnailDataUrl}
+                  alt={activeSession.video.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Music className="w-5 h-5 text-[#22C55E]" />
+              )}
             </div>
-            <h2 className="font-display text-xl font-bold">{activeSession.video.title}</h2>
-            <p className="text-xs text-[#A8AAB8] mt-1">
-              Audio-Only Mode · EQ {preferences.equalizer.preset}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold truncate">{activeSession.video.title}</p>
+              <p className="text-[11px] text-[#A8AAB8] truncate mt-0.5">
+                {activeSession.video.artist || activeSession.video.folderName} ·{' '}
+                {activeSession.video.extension}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handlePrevTrack}
+                disabled={activeSession.queue.length <= 1}
+                aria-label="Previous track"
+                className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-35"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNextTrack}
+                disabled={activeSession.queue.length <= 1}
+                aria-label="Next track"
+                className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-35"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Music Now-Playing / Audio-Only Stage */}
+        {(isAudioTrack || preferences.equalizer.audioOnlyMode) && !isFloating && (
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1B1F1E] via-[#121317] to-[#0B0C10] flex flex-col items-center justify-center p-6 pb-36 text-center pointer-events-none">
+            <div className="w-44 h-44 sm:w-56 sm:h-56 rounded-2xl overflow-hidden bg-[#1D1F25] border border-white/10 shadow-2xl flex items-center justify-center mb-5">
+              {activeSession.video.thumbnailDataUrl ? (
+                <img
+                  src={activeSession.video.thumbnailDataUrl}
+                  alt={activeSession.video.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Music className="w-16 h-16 text-[#22C55E]" />
+              )}
+            </div>
+
+            <h2 className="font-display text-lg sm:text-2xl font-bold max-w-md truncate px-2">
+              {activeSession.video.title}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#A8AAB8] mt-1 truncate max-w-md">
+              {activeSession.video.artist || activeSession.video.folderName} ·{' '}
+              {activeSession.video.extension}
+              {preferences.equalizer.enabled ? ` · EQ ${preferences.equalizer.preset}` : ''}
             </p>
+
+            {/* Real-time Web Audio Frequency Visualizer */}
+            <div
+              aria-hidden="true"
+              className="mt-5 h-10 flex items-end justify-center gap-1.5"
+            >
+              {freqBars.map((pct, i) => (
+                <span
+                  key={i}
+                  style={{ height: `${pct}%` }}
+                  className="w-1.5 rounded-full bg-[#22C55E]/85 transition-[height] duration-75"
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -1588,36 +1717,38 @@ export const VideoPlayerOverlay: React.FC = () => {
               </div>
             </div>
 
-            {/* Center Quick Controls */}
-            <div className="relative z-10 flex items-center gap-6 sm:gap-10">
-              <button
-                onClick={() => seekRelative(-preferences.seekIntervalSeconds)}
-                aria-label="Rewind"
-                className="w-12 h-12 rounded-full bg-black/45 hover:bg-black/65 flex items-center justify-center"
-              >
-                <Rewind className="w-5 h-5" />
-              </button>
+            {/* Center Quick Controls (hidden on Music stage so artwork stays crisp; bottom bar handles playback) */}
+            {!isAudioTrack && !preferences.equalizer.audioOnlyMode && (
+              <div className="relative z-10 flex items-center gap-6 sm:gap-10">
+                <button
+                  onClick={() => seekRelative(-preferences.seekIntervalSeconds)}
+                  aria-label="Rewind"
+                  className="w-12 h-12 rounded-full bg-black/45 hover:bg-black/65 flex items-center justify-center"
+                >
+                  <Rewind className="w-5 h-5" />
+                </button>
 
-              <button
-                onClick={togglePlayPause}
-                aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="w-16 h-16 rounded-full bg-[#5145E5] hover:bg-[#4338CA] flex items-center justify-center shadow-xl"
-              >
-                {isPlaying ? (
-                  <Pause className="w-7 h-7 fill-white" />
-                ) : (
-                  <Play className="w-7 h-7 fill-white ml-0.5" />
-                )}
-              </button>
+                <button
+                  onClick={togglePlayPause}
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  className="w-16 h-16 rounded-full bg-[#22C55E] hover:bg-[#16A34A] flex items-center justify-center shadow-xl"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-7 h-7 fill-white" />
+                  ) : (
+                    <Play className="w-7 h-7 fill-white ml-0.5" />
+                  )}
+                </button>
 
-              <button
-                onClick={() => seekRelative(preferences.seekIntervalSeconds)}
-                aria-label="Fast Forward"
-                className="w-12 h-12 rounded-full bg-black/45 hover:bg-black/65 flex items-center justify-center"
-              >
-                <FastForward className="w-5 h-5" />
-              </button>
-            </div>
+                <button
+                  onClick={() => seekRelative(preferences.seekIntervalSeconds)}
+                  aria-label="Fast Forward"
+                  className="w-12 h-12 rounded-full bg-black/45 hover:bg-black/65 flex items-center justify-center"
+                >
+                  <FastForward className="w-5 h-5" />
+                </button>
+              </div>
+            )}
 
             {/* Bottom Controls Bar */}
             <div className="absolute bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 sm:px-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent space-y-2 sm:space-y-3">
@@ -1669,9 +1800,24 @@ export const VideoPlayerOverlay: React.FC = () => {
                       <Lock className="w-4 h-4" />
                     </button>
                     <button
+                      onClick={togglePlayPause}
+                      aria-label={isPlaying ? 'Pause' : 'Play'}
+                      className={`min-h-[38px] min-w-[38px] rounded-lg flex items-center justify-center ${
+                        isAudioTrack || preferences.equalizer.audioOnlyMode
+                          ? 'bg-[#22C55E] hover:bg-[#16A34A] text-white'
+                          : 'hover:bg-white/15'
+                      }`}
+                    >
+                      {isPlaying ? (
+                        <Pause className="w-4 h-4 fill-white" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-white ml-0.5" />
+                      )}
+                    </button>
+                    <button
                       onClick={handlePrevTrack}
                       disabled={activeSession.queue.length <= 1}
-                      title="Previous video"
+                      title="Previous track"
                       className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
                     >
                       <SkipBack className="w-4 h-4" />
@@ -1679,7 +1825,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                     <button
                       onClick={handleNextTrack}
                       disabled={activeSession.queue.length <= 1}
-                      title="Next video"
+                      title="Next track"
                       className="min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center disabled:opacity-35"
                     >
                       <SkipForward className="w-4 h-4" />
@@ -1713,7 +1859,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                       title={shuffleEnabled ? 'Shuffle On' : 'Shuffle Off'}
                       aria-label="Toggle shuffle"
                       className={`min-h-[38px] min-w-[38px] rounded-lg hover:bg-white/15 flex items-center justify-center ${
-                        shuffleEnabled ? 'text-[#766AF2] bg-white/10' : ''
+                        shuffleEnabled ? 'text-[#22C55E] bg-white/10' : ''
                       }`}
                     >
                       <Shuffle className="w-4 h-4" />
@@ -1724,7 +1870,7 @@ export const VideoPlayerOverlay: React.FC = () => {
                       }
                       title={`Repeat: ${repeatMode}`}
                       className={`min-h-[38px] px-2.5 rounded-lg hover:bg-white/15 text-xs font-medium inline-flex items-center gap-1 ${
-                        repeatMode !== 'none' ? 'text-[#766AF2]' : ''
+                        repeatMode !== 'none' ? 'text-[#22C55E]' : ''
                       }`}
                     >
                       <Repeat className="w-3.5 h-3.5" />
@@ -1752,21 +1898,23 @@ export const VideoPlayerOverlay: React.FC = () => {
                     {playbackSpeed}x
                   </button>
 
-                  <button
-                    onClick={() => setActivePanel((p) => (p === 'subtitles' ? 'none' : 'subtitles'))}
-                    className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      activePanel === 'subtitles' || preferences.subtitleStyle.enabled
-                        ? 'bg-[#5145E5]/80 text-white'
-                        : 'bg-white/10 hover:bg-white/20'
-                    }`}
-                  >
-                    <Captions className="w-3.5 h-3.5" /> CC
-                  </button>
+                  {!isAudioTrack && (
+                    <button
+                      onClick={() => setActivePanel((p) => (p === 'subtitles' ? 'none' : 'subtitles'))}
+                      className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        activePanel === 'subtitles' || preferences.subtitleStyle.enabled
+                          ? 'bg-[#22C55E]/80 text-white'
+                          : 'bg-white/10 hover:bg-white/20'
+                      }`}
+                    >
+                      <Captions className="w-3.5 h-3.5" /> CC
+                    </button>
+                  )}
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'audio' ? 'none' : 'audio'))}
                     className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      activePanel === 'audio' ? 'bg-[#5145E5] text-white' : 'bg-white/10 hover:bg-white/20'
+                      activePanel === 'audio' ? 'bg-[#22C55E] text-white' : 'bg-white/10 hover:bg-white/20'
                     }`}
                   >
                     <AudioLines className="w-3.5 h-3.5" /> Audio
@@ -1775,18 +1923,20 @@ export const VideoPlayerOverlay: React.FC = () => {
                   <button
                     onClick={() => setActivePanel((p) => (p === 'eq' ? 'none' : 'eq'))}
                     className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      activePanel === 'eq' ? 'bg-[#5145E5] text-white' : 'bg-white/10 hover:bg-white/20'
+                      activePanel === 'eq' ? 'bg-[#22C55E] text-white' : 'bg-white/10 hover:bg-white/20'
                     }`}
                   >
                     <Headphones className="w-3.5 h-3.5" /> EQ
                   </button>
 
-                  <button
-                    onClick={() => setActivePanel((p) => (p === 'aspect' ? 'none' : 'aspect'))}
-                    className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap shrink-0"
-                  >
-                    {aspectMode.toUpperCase()}
-                  </button>
+                  {!isAudioTrack && (
+                    <button
+                      onClick={() => setActivePanel((p) => (p === 'aspect' ? 'none' : 'aspect'))}
+                      className="min-h-[36px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {aspectMode.toUpperCase()}
+                    </button>
+                  )}
 
                   <button
                     onClick={() => setActivePanel((p) => (p === 'tools' ? 'none' : 'tools'))}

@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Cast,
+  Clapperboard,
   Clock,
   Crown,
   Film,
@@ -9,13 +11,13 @@ import {
   Heart,
   HelpCircle,
   Home,
+  ListMusic,
   ListVideo,
   Lock,
   LogIn,
   Menu,
   Moon,
-  Plus,
-  RefreshCw,
+  Music,
   Search,
   Settings,
   Sun,
@@ -28,10 +30,10 @@ import { AppRoute } from '../types/vdplayer';
 import { BrandLogo } from './BrandLogo';
 import { AdBannerSlot } from './AdBannerSlot';
 import { formatBytes } from '../utils/formatters';
-import { supportsWebkitDirectoryFallback } from '../utils/deviceLibrary';
 
 const NAV_ITEMS: Array<{ id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'home', label: 'Home', icon: Home },
+  { id: 'home', label: 'Video Home', icon: Home },
+  { id: 'music', label: 'Music', icon: Music },
   { id: 'all-videos', label: 'All Videos', icon: Film },
   { id: 'folders', label: 'Folders', icon: Folder },
   { id: 'playlists', label: 'Playlists', icon: ListVideo },
@@ -44,14 +46,22 @@ const NAV_ITEMS: Array<{ id: AppRoute; label: string; icon: React.ComponentType<
 ];
 
 const MOBILE_TABS: Array<{ id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'home', label: 'Home', icon: Home },
-  { id: 'folders', label: 'Folders', icon: Folder },
-  { id: 'playlists', label: 'Playlists', icon: ListVideo },
-  { id: 'private', label: 'Private', icon: Lock },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'home', label: 'Video', icon: Clapperboard },
+  { id: 'music', label: 'Music', icon: Music },
+  { id: 'playlists', label: 'Playlist', icon: ListMusic },
 ];
 
-export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface AppShellProps {
+  children: React.ReactNode;
+  mobileDrawerOpen?: boolean;
+  onMobileDrawerOpenChange?: (open: boolean) => void;
+}
+
+export const AppShell: React.FC<AppShellProps> = ({
+  children,
+  mobileDrawerOpen,
+  onMobileDrawerOpenChange,
+}) => {
   const {
     route,
     setRoute,
@@ -59,36 +69,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setSearchQuery,
     preferences,
     updatePreferences,
-    importFiles,
-    connectDeviceFolder,
-    isScanning,
     videos,
     trash,
     storageEstimate,
     activeSession,
     playerDisplayMode,
     setPlayerDisplayMode,
+    setCastDialogOpen,
     profile,
   } = usePlayer();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [internalDrawerOpen, setInternalDrawerOpen] = useState(false);
+  const drawerOpen = mobileDrawerOpen !== undefined ? mobileDrawerOpen : internalDrawerOpen;
+  const setDrawerOpen = onMobileDrawerOpenChange || setInternalDrawerOpen;
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [route]);
-
-  const handleDeviceVideosClick = async () => {
-    const res = await connectDeviceFolder();
-    if (res.fallbackNeeded) {
-      if (supportsWebkitDirectoryFallback()) {
-        folderInputRef.current?.click();
-      } else {
-        fileInputRef.current?.click();
-      }
-    }
-  };
+  }, [route, setDrawerOpen]);
 
   const totalLibraryBytes = videos.reduce((acc, v) => acc + (v.sizeBytes || 0), 0);
   const isDark =
@@ -106,6 +103,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setDrawerOpen(false);
   };
 
+  const isCustomMobileHeaderRoute = route === 'home' || route === 'music';
+
   const renderSidebarNavContent = (onSelect: (r: AppRoute) => void) => (
     <>
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
@@ -118,7 +117,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onClick={() => onSelect(item.id)}
               className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between text-sm font-medium transition-colors whitespace-nowrap ${
                 active
-                  ? 'bg-[#5145E5] text-white'
+                  ? 'bg-[#22C55E] text-white'
                   : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
               }`}
             >
@@ -139,7 +138,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           onClick={() => onSelect('account')}
           className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
             route === 'account'
-              ? 'bg-[#5145E5] text-white'
+              ? 'bg-[#22C55E] text-white'
               : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
           }`}
         >
@@ -156,7 +155,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           onClick={() => onSelect('premium')}
           className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
             route === 'premium'
-              ? 'bg-[#5145E5] text-white'
+              ? 'bg-[#22C55E] text-white'
               : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
           }`}
         >
@@ -174,7 +173,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           onClick={() => onSelect('settings')}
           className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
             route === 'settings'
-              ? 'bg-[#5145E5] text-white'
+              ? 'bg-[#22C55E] text-white'
               : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
@@ -185,7 +184,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           onClick={() => onSelect('help')}
           className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
             route === 'help'
-              ? 'bg-[#5145E5] text-white'
+              ? 'bg-[#22C55E] text-white'
               : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
           }`}
         >
@@ -201,7 +200,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {storageEstimate.quotaBytes > 0 && (
             <div className="mt-1.5 h-1.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-[#5145E5]"
+                className="h-full bg-[#22C55E]"
                 style={{
                   width: `${Math.min(
                     100,
@@ -217,36 +216,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   );
 
   return (
-    <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#111218] text-[#191A23] dark:text-white flex">
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.webm,.m4v,.3gp,.ts,.mpeg,.mpg"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            importFiles(e.target.files);
-            e.target.value = '';
-          }
-        }}
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        webkitdirectory=""
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            importFiles(e.target.files);
-            e.target.value = '';
-          }
-        }}
-      />
-
+    <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#141416] text-[#191A23] dark:text-white flex">
       {/* Desktop Full Sidebar (lg+) */}
-      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1B1D26] sticky top-0 h-dvh">
+      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh">
         <div className="h-16 px-5 flex items-center border-b border-black/6 dark:border-white/6">
           <button
             onClick={() => setRoute('home')}
@@ -262,7 +234,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Tablet Compact Icon Rail (md to <lg) */}
       <aside
         aria-label="Tablet navigation rail"
-        className="hidden md:flex lg:hidden flex-col w-[72px] shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1B1D26] sticky top-0 h-dvh items-center py-2.5"
+        className="hidden md:flex lg:hidden flex-col w-[72px] shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh items-center py-2.5"
       >
         <button
           type="button"
@@ -286,7 +258,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 aria-label={item.label}
                 className={`relative w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                   active
-                    ? 'bg-[#5145E5] text-white'
+                    ? 'bg-[#22C55E] text-white'
                     : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
                 }`}
               >
@@ -306,7 +278,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             aria-label="Premium & Pro"
             className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
               route === 'premium'
-                ? 'bg-[#5145E5] text-white'
+                ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
             }`}
           >
@@ -318,7 +290,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             aria-label="Settings"
             className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
               route === 'settings'
-                ? 'bg-[#5145E5] text-white'
+                ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
             }`}
           >
@@ -330,7 +302,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             aria-label="Help & Support"
             className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
               route === 'help'
-                ? 'bg-[#5145E5] text-white'
+                ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
             }`}
           >
@@ -351,7 +323,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-[min(82vw,18rem)] max-w-full h-dvh bg-white dark:bg-[#1B1D26] border-r border-black/10 dark:border-white/10 flex flex-col shadow-2xl">
+          <aside className="relative z-10 w-[min(82vw,18rem)] max-w-full h-dvh bg-white dark:bg-[#1E1E22] border-r border-black/10 dark:border-white/10 flex flex-col shadow-2xl">
             <div className="h-14 px-4 flex items-center justify-between border-b border-black/6 dark:border-white/6 shrink-0">
               <button
                 onClick={() => navigateAndClose('home')}
@@ -375,8 +347,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar (3-zone contract, <=48px on mobile) */}
-        <header className="sticky top-0 z-30 h-12 sm:h-14 lg:h-16 px-3 sm:px-5 lg:px-8 bg-[#F7F7FC]/90 dark:bg-[#111218]/90 backdrop-blur-md border-b border-black/8 dark:border-white/8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+        {/* Top Bar: hidden on mobile when route uses dedicated screenshot header ('home' / 'music') */}
+        <header
+          className={`${
+            isCustomMobileHeaderRoute ? 'hidden md:flex' : 'flex'
+          } sticky top-0 z-30 h-12 sm:h-14 lg:h-16 px-3 sm:px-5 lg:px-8 bg-[#F7F7FC]/90 dark:bg-[#141416]/90 backdrop-blur-md border-b border-black/8 dark:border-white/8 items-center justify-between gap-2 sm:gap-4 lg:gap-8`}
+        >
           {/* Mobile Menu + Brand (<md) or Tablet Brand (<lg) */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 lg:hidden shrink-0 min-w-0">
             <button
@@ -408,8 +384,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   setRoute('all-videos');
                 }
               }}
-              placeholder="Search videos, folders, resolutions, formats..."
-              className="w-full h-10 pl-10 pr-9 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-sm focus:border-[#5145E5] outline-none"
+              placeholder="Search videos, music, folders, formats..."
+              className="w-full h-10 pl-10 pr-9 rounded-xl bg-white dark:bg-[#242427] border border-black/10 dark:border-white/10 text-sm focus:border-[#22C55E] outline-none"
             />
             {searchQuery && (
               <button
@@ -427,16 +403,26 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             {activeSession && playerDisplayMode === 'floating' && (
               <button
                 onClick={() => setPlayerDisplayMode('fullscreen')}
-                className="hidden sm:inline-flex min-h-[38px] px-3 py-1.5 rounded-xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] text-xs font-semibold whitespace-nowrap"
+                className="hidden sm:inline-flex min-h-[38px] px-3 py-1.5 rounded-xl bg-[#22C55E]/15 text-[#16A34A] dark:text-[#22C55E] text-xs font-semibold whitespace-nowrap"
               >
                 Player
               </button>
             )}
 
             <button
+              type="button"
+              onClick={() => setCastDialogOpen(true)}
+              aria-label="Cast to TV"
+              title="Cast to TV"
+              className="min-h-[38px] min-w-[38px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl bg-white dark:bg-[#242427] border border-black/10 dark:border-white/10 flex items-center justify-center hover:border-[#22C55E] transition-colors"
+            >
+              <Cast className="w-4 h-4" />
+            </button>
+
+            <button
               onClick={handleToggleTheme}
               aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="min-h-[38px] min-w-[38px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 flex items-center justify-center hover:border-[#5145E5] transition-colors"
+              className="min-h-[38px] min-w-[38px] sm:min-h-[40px] sm:min-w-[40px] rounded-xl bg-white dark:bg-[#242427] border border-black/10 dark:border-white/10 flex items-center justify-center hover:border-[#22C55E] transition-colors"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -446,13 +432,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               aria-label={profile.signedIn ? `Account: ${profile.name}` : 'Sign in or create account'}
               className={`min-h-[38px] min-w-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
                 route === 'account'
-                  ? 'bg-[#5145E5]/10 border-[#5145E5] text-[#5145E5] dark:text-[#766AF2]'
-                  : 'bg-white dark:bg-[#1B1D26] border-black/10 dark:border-white/10 hover:border-[#5145E5]'
+                  ? 'bg-[#22C55E]/15 border-[#22C55E] text-[#16A34A] dark:text-[#22C55E]'
+                  : 'bg-white dark:bg-[#242427] border-black/10 dark:border-white/10 hover:border-[#22C55E]'
               }`}
             >
               {profile.signedIn ? (
                 <>
-                  <span className="w-5 h-5 rounded-md bg-[#5145E5] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 rounded-md bg-[#22C55E] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                     {profile.name
                       .split(' ')
                       .map((p) => p[0])
@@ -469,62 +455,45 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 </>
               )}
             </button>
-
-            <button
-              onClick={handleDeviceVideosClick}
-              disabled={isScanning}
-              className="min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 disabled:opacity-60"
-            >
-              {isScanning ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Plus className="w-4 h-4" />
-              )}
-              <span className="sm:hidden">{isScanning ? '...' : 'Videos'}</span>
-              <span className="hidden sm:inline">{isScanning ? 'Listing...' : 'Device Videos'}</span>
-            </button>
           </div>
         </header>
 
-        {/* Mobile inline search bar (<md only) */}
-        <div className="md:hidden px-3.5 pt-2.5">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#6E7080] dark:text-[#A8AAB8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (e.target.value.trim() && route !== 'all-videos') {
-                  setRoute('all-videos');
-                }
-              }}
-              placeholder="Search videos or folders..."
-              className="w-full h-10 pl-10 pr-9 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/10 dark:border-white/10 text-sm outline-none focus:border-[#5145E5]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7080] hover:text-[#191A23] dark:hover:text-white p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+        {/* Mobile inline search bar (<md only on secondary library routes) */}
+        {route === 'all-videos' && (
+          <div className="md:hidden px-3.5 pt-2.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#6E7080] dark:text-[#A8AAB8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search videos, music, folders..."
+                className="w-full h-10 pl-10 pr-9 rounded-xl bg-white dark:bg-[#242427] border border-black/10 dark:border-white/10 text-sm outline-none focus:border-[#22C55E]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6E7080] hover:text-[#191A23] dark:hover:text-white p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
-        <main className="flex-1 px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-6 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-8 max-w-7xl w-full mx-auto">
           {children}
           <AdBannerSlot />
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar (5 tabs, compact height + iOS/Android safe-area) */}
+      {/* Mobile Bottom Tab Bar (3 tabs matching screenshot: Video, Music, Playlist) */}
       <nav
         aria-label="Primary mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 min-h-[52px] pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#1B1D26]/95 backdrop-blur-md border-t border-black/10 dark:border-white/10 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 min-h-[54px] pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#1E1E22]/95 backdrop-blur-md border-t border-black/10 dark:border-white/10 grid grid-cols-3 items-center"
       >
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -533,13 +502,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               key={tab.id}
               onClick={() => setRoute(tab.id)}
-              className={`min-h-[48px] py-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              className={`min-h-[50px] py-1 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
                 active
-                  ? 'text-[#5145E5] dark:text-[#766AF2]'
+                  ? 'text-[#22C55E]'
                   : 'text-[#6E7080] dark:text-[#A8AAB8]'
               }`}
             >
-              <Icon className="w-[18px] h-[18px]" />
+              <Icon className="w-[20px] h-[20px]" />
               <span className="truncate max-w-full px-1">{tab.label}</span>
             </button>
           );

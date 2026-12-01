@@ -5,7 +5,7 @@ import { usePlayer } from '../context/PlayerContext';
 const FAQS = [
   {
     q: 'How does VD Player list videos from my device?',
-    a: 'Click "Device Videos" in the top bar or link your device Video/Movies/Downloads folder once. VD Player uses the File System Access API to automatically scan and list videos on your phone, tablet, laptop, or PC without copying files.',
+    a: 'VD Player automatically scans and lists playable videos on the device(s) used to create or sign into your account — across MP4, WEBM, MKV, MOV, and AVI formats — without copying files or requiring manual add buttons.',
   },
   {
     q: 'How do I play videos and use gesture controls?',

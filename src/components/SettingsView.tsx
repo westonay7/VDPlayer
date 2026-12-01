@@ -155,8 +155,9 @@ export const SettingsView: React.FC = () => {
                     onChange={(e) => updatePreferences({ defaultHomeRoute: e.target.value as AppRoute })}
                     className="h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs max-w-full"
                   >
-                    <option value="home">Home Dashboard</option>
-                    <option value="all-videos">All Videos</option>
+                    <option value="home">Home Dashboard (Video)</option>
+                    <option value="music">Music</option>
+                    <option value="all-videos">All Media</option>
                     <option value="folders">Folders</option>
                     <option value="playlists">Playlists</option>
                   </select>

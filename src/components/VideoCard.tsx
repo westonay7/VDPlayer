@@ -7,13 +7,19 @@ import {
   ListPlus,
   Lock,
   MoreVertical,
+  Music,
   Pencil,
   Play,
   Share2,
   Trash2,
 } from 'lucide-react';
 import { VideoItem } from '../types/vdplayer';
-import { formatBytes, formatDuration, getResolutionLabel } from '../utils/formatters';
+import {
+  formatBytes,
+  formatDuration,
+  getResolutionLabel,
+  isAudioMedia,
+} from '../utils/formatters';
 import { usePlayer } from '../context/PlayerContext';
 
 interface VideoCardProps {
@@ -71,7 +77,8 @@ export const VideoCard: React.FC<VideoCardProps> = ({
       ? Math.min(100, Math.round((video.playbackPosition / video.duration) * 100))
       : 0;
 
-  const resLabel = getResolutionLabel(video.width, video.height);
+  const isAudio = isAudioMedia(video);
+  const resLabel = getResolutionLabel(video.width, video.height, isAudio ? 'audio' : 'video');
 
   const handlePrimaryClick = () => {
     if (selectable && onToggleSelect) {
@@ -156,7 +163,11 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-[#1B1D26]">
-              <Play className="w-6 h-6 text-white/60" />
+              {isAudio ? (
+                <Music className="w-6 h-6 text-[#22C55E]" />
+              ) : (
+                <Play className="w-6 h-6 text-white/60" />
+              )}
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
@@ -206,8 +217,20 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             <span>{formatBytes(video.sizeBytes)}</span>
             <span aria-hidden="true">·</span>
             <span>{video.extension}</span>
+            {isAudio && video.artist && (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline font-sans truncate max-w-[140px]">
+                  {video.artist}
+                </span>
+              </>
+            )}
             <span aria-hidden="true" className="hidden sm:inline">·</span>
-            <span className="hidden sm:inline font-sans truncate max-w-[140px]">{video.folderName}</span>
+            <span className="hidden sm:inline font-sans truncate max-w-[140px]">
+              {video.sourceType === 'remote-device' && video.deviceName
+                ? `${video.deviceName} · ${video.folderName}`
+                : video.folderName}
+            </span>
           </div>
         </div>
 
@@ -300,7 +323,11 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-[#1B1D26]">
-              <Play className="w-8 h-8 text-white/50" />
+              {isAudio ? (
+                <Music className="w-8 h-8 text-[#22C55E]" />
+              ) : (
+                <Play className="w-8 h-8 text-white/50" />
+              )}
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
@@ -384,6 +411,12 @@ export const VideoCard: React.FC<VideoCardProps> = ({
             <span>{formatBytes(video.sizeBytes)}</span>
             <span aria-hidden="true">·</span>
             <span>{video.extension}</span>
+            {video.sourceType === 'remote-device' && video.deviceName && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-sans truncate">{video.deviceName}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -486,7 +519,7 @@ const ActionMenu: React.FC<ActionMenuProps> = ({
       onClick={onInfo}
       className="w-full px-3.5 py-2 flex items-center gap-2.5 hover:bg-black/5 dark:hover:bg-white/5 text-left"
     >
-      <Info className="w-3.5 h-3.5" /> Video Information
+      <Info className="w-3.5 h-3.5" /> Media Information
     </button>
     <button
       onClick={onRename}

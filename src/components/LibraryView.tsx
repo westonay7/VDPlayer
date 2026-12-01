@@ -1,25 +1,23 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckSquare,
   Film,
   FolderInput,
-  FolderOpen,
   Heart,
   LayoutGrid,
   List,
   ListPlus,
+  LogIn,
   Play,
   RefreshCw,
   SlidersHorizontal,
   Smartphone,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { FilterState, SortOption } from '../types/vdplayer';
-import { getResolutionLabel } from '../utils/formatters';
-import { supportsWebkitDirectoryFallback } from '../utils/deviceLibrary';
+import { getResolutionLabel, isAudioMedia } from '../utils/formatters';
 import { VideoCard } from './VideoCard';
 
 interface LibraryViewProps {
@@ -43,34 +41,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     playVideo,
     toggleFavorite,
     moveToTrash,
-    importFiles,
-    importStarterSamples,
     isScanning,
     scanStatus,
     createPlaylist,
     deviceDirectories,
-    needsDeviceReconnect,
-    deviceScanStatus,
-    deviceLaunchPromptDismissed,
-    dismissDeviceLaunchPrompt,
-    connectDeviceFolder,
-    reconnectDeviceDirectories,
-    syncAllDeviceDirectories,
+    accountDevices,
+    profile,
+    setRoute,
   } = usePlayer();
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderInputRef = useRef<HTMLInputElement>(null);
-
-  const handleConnectDevice = async () => {
-    const res = await connectDeviceFolder();
-    if (res.fallbackNeeded) {
-      if (supportsWebkitDirectoryFallback()) {
-        folderInputRef.current?.click();
-      } else {
-        fileInputRef.current?.click();
-      }
-    }
-  };
 
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [showFilters, setShowFilters] = useState(false);
@@ -103,17 +81,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       if (filters.recentlyPlayedOnly && !v.lastPlayedAt) return false;
       if (filters.format !== 'all' && v.extension !== filters.format) return false;
       if (filters.folderId !== 'all' && v.folderId !== filters.folderId) return false;
+      const isAudio = isAudioMedia(v);
+      const res = getResolutionLabel(v.width, v.height, isAudio ? 'audio' : 'video');
       if (filters.resolution !== 'all') {
-        const res = getResolutionLabel(v.width, v.height);
         if (filters.resolution === 'SD') {
-          if (res === '4K' || res === '1440p' || res === '1080p' || res === '720p') return false;
+          if (res === '4K' || res === '1440p' || res === '1080p' || res === '720p' || res === 'Audio') {
+            return false;
+          }
         } else if (res !== filters.resolution) {
           return false;
         }
       }
       if (q) {
-        const res = getResolutionLabel(v.width, v.height).toLowerCase();
-        const hay = `${v.title} ${v.fileName} ${v.folderName} ${v.extension} ${res}`.toLowerCase();
+        const hay = `${v.title} ${v.artist || ''} ${v.fileName} ${v.folderName} ${v.extension} ${res}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -177,28 +157,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept="video/*,.mkv,.avi,.mov,.flv,.wmv,.webm,.m4v,.3gp,.ts,.mpeg,.mpg"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.length) importFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        multiple
-        webkitdirectory=""
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.length) importFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
 
       {isScanning && (
         <div className="p-4 rounded-2xl bg-[#5145E5]/10 border border-[#5145E5]/30 flex items-center justify-between gap-4">
@@ -221,88 +179,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       )}
 
-      {needsDeviceReconnect && (
-        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-sm">
-            <Smartphone className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>
-              Reconnect your linked device folder{deviceDirectories.length > 1 ? 's' : ''} to
-              refresh automatic video listing.
-            </span>
-          </div>
-          <button
-            onClick={() => reconnectDeviceDirectories()}
-            disabled={isScanning}
-            className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-            Reconnect Device Videos
-          </button>
-        </div>
-      )}
-
-      {mode === 'all' &&
-        !needsDeviceReconnect &&
-        deviceDirectories.length === 0 &&
-        deviceScanStatus === 'needs-folder-link' &&
-        !deviceLaunchPromptDismissed && (
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#1B1D26] border border-[#5145E5]/30 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="w-9 h-9 rounded-xl bg-[#5145E5]/10 text-[#5145E5] dark:text-[#766AF2] flex items-center justify-center shrink-0">
-                <FolderOpen className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">Auto-List Videos from Device Storage</p>
-                <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] mt-0.5">
-                  Grant one-time read access to your device&apos;s Videos, Movies, or Downloads folder
-                  so VD Player lists your local videos automatically on launch.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={handleConnectDevice}
-                disabled={isScanning}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                Grant Folder Access
-              </button>
-              <button
-                onClick={dismissDeviceLaunchPrompt}
-                aria-label="Dismiss device folder prompt"
-                className="min-h-[36px] min-w-[36px] rounded-xl border border-black/10 dark:border-white/10 flex items-center justify-center text-[#6E7080]"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
-
-      {mode === 'all' && deviceDirectories.length > 0 && !needsDeviceReconnect && (
+      {mode === 'all' && (deviceDirectories.length > 0 || (profile.signedIn && accountDevices.length > 0)) && (
         <div className="px-4 py-2.5 rounded-xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[#6E7080] dark:text-[#A8AAB8] min-w-0">
             <Smartphone className="w-3.5 h-3.5 text-[#5145E5] dark:text-[#766AF2] shrink-0" />
             <span className="truncate">
-              Device storage synced: {deviceDirectories.map((d) => d.name).join(', ')}
+              Auto-synced devices &amp; folders:{' '}
+              {accountDevices.length > 0
+                ? accountDevices.map((d) => d.deviceName).join(', ')
+                : deviceDirectories.map((d) => d.name).join(', ')}
             </span>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={handleConnectDevice}
-              disabled={isScanning}
-              className="font-semibold text-[#5145E5] dark:text-[#766AF2] hover:underline"
-            >
-              + Link Folder
-            </button>
-            <button
-              onClick={() => syncAllDeviceDirectories(false)}
-              disabled={isScanning}
-              className="font-semibold text-[#191A23] dark:text-white inline-flex items-center gap-1 hover:text-[#5145E5]"
-            >
-              <RefreshCw className={`w-3 h-3 ${isScanning ? 'animate-spin' : ''}`} />
-              Rescan
-            </button>
           </div>
         </div>
       )}
@@ -310,24 +196,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">
-            {mode === 'favorites' ? 'Favorite Videos' : searchQuery ? `Search: "${searchQuery}"` : 'All Videos'}
+            {mode === 'favorites' ? 'Favorites' : searchQuery ? `Search: "${searchQuery}"` : 'All Media'}
           </h1>
           <p className="text-xs text-[#6E7080] dark:text-[#A8AAB8] font-mono-nums mt-0.5">
-            {filteredVideos.length} video{filteredVideos.length === 1 ? '' : 's'}
+            {filteredVideos.length} item{filteredVideos.length === 1 ? '' : 's'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {mode === 'all' && deviceDirectories.length > 0 && !needsDeviceReconnect && (
-            <button
-              onClick={() => syncAllDeviceDirectories(false)}
-              disabled={isScanning}
-              className="min-h-[42px] sm:min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
-              Sync Device
-            </button>
-          )}
           {mode === 'favorites' && filteredVideos.length > 0 && (
             <>
               <button
@@ -448,12 +324,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 onChange={(e) => setFilters((f) => ({ ...f, resolution: e.target.value }))}
                 className="w-full h-9 px-3 rounded-lg bg-[#F7F7FC] dark:bg-[#111218] border border-black/10 dark:border-white/10 text-xs"
               >
-                <option value="all">All Resolutions</option>
+                <option value="all">All Resolutions &amp; Audio</option>
                 <option value="4K">4K Ultra HD</option>
                 <option value="1440p">1440p QHD</option>
                 <option value="1080p">1080p Full HD</option>
                 <option value="720p">720p HD</option>
                 <option value="SD">SD / Other</option>
+                <option value="Audio">Audio Only</option>
               </select>
             </div>
 
@@ -584,32 +461,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <div className="rounded-2xl bg-white dark:bg-[#1B1D26] border border-black/8 dark:border-white/8 p-10 text-center">
           <Film className="w-10 h-10 mx-auto text-[#6E7080] dark:text-[#A8AAB8] mb-3" />
           <h2 className="font-display text-lg font-bold">
-            {mode === 'favorites' ? 'No Favorite Videos Yet' : 'No Matching Videos'}
+            {mode === 'favorites'
+              ? 'No Favorite Videos Yet'
+              : videos.length === 0
+                ? 'Waiting for Account-Device Videos'
+                : 'No Matching Videos'}
           </h2>
-          <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1">
+          <p className="text-sm text-[#6E7080] dark:text-[#A8AAB8] mt-1 max-w-md mx-auto">
             {searchQuery
               ? 'Try another search term or clear your active filters.'
               : mode === 'favorites'
                 ? 'Tap the heart icon on any video card to save it to Favorites.'
-                : 'Connect your device video folder to list videos automatically, or load starter HD clips.'}
+                : videos.length === 0
+                  ? 'Videos stored on the device(s) used to create or sign into your account are discovered and listed automatically.'
+                  : 'Clear your active filters to view all videos.'}
           </p>
-          {videos.length === 0 ? (
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {videos.length === 0 && !profile.signedIn && mode === 'all' ? (
+            <div className="mt-5 flex justify-center">
               <button
-                onClick={handleConnectDevice}
-                disabled={isScanning}
-                className="px-5 py-2.5 rounded-xl bg-[#5145E5] text-white text-xs font-semibold inline-flex items-center gap-2"
+                type="button"
+                onClick={() => setRoute('account')}
+                className="px-5 py-2.5 rounded-xl bg-[#5145E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-2"
               >
-                <FolderOpen className="w-4 h-4" />
-                {isScanning ? 'Listing...' : 'List Device Videos'}
-              </button>
-              <button
-                onClick={() => importStarterSamples()}
-                disabled={isScanning}
-                className="px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold inline-flex items-center gap-2"
-              >
-                <Sparkles className="w-4 h-4" />
-                {isScanning ? 'Generating...' : 'Load Starter HD Clips'}
+                <LogIn className="w-4 h-4" />
+                Sign In / Create Account
               </button>
             </div>
           ) : (
