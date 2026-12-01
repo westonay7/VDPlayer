@@ -85,6 +85,11 @@ export const SubtitlesPanel: React.FC<SubtitlesPanelProps> = ({
           targetLanguage: targetLang,
         }),
       });
+      const isJson = resp.headers.get('content-type')?.includes('application/json');
+      if (!isJson) {
+        showToast('AI subtitle translation requires the backend server', 'error');
+        return;
+      }
       const data = await resp.json();
       if (!resp.ok) {
         showToast(data.error || 'AI translation unavailable', 'error');

@@ -2815,30 +2815,51 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const exchangeFirebaseSession = useCallback(
     async (idToken: string, displayName?: string): Promise<{ ok: boolean; error?: string }> => {
-      const res = await fetch('/api/auth/firebase-session', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'VDPlayer' },
-        body: JSON.stringify({ idToken, displayName }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Could not establish verified session.' };
-      }
-      setAuthToken(data.token || null);
+      const fbUser = firebaseAuth.currentUser;
       let nextProfile: UserProfile = {
-        id: data.user.id,
+        id: fbUser?.uid || `fb-${Date.now()}`,
         signedIn: true,
-        name: data.user.name,
-        email: data.user.email,
-        gmailVerified: Boolean(data.user.gmailVerified),
-        createdAt: data.user.createdAt,
-        lastSyncedAt: data.user.lastSyncedAt,
+        name:
+          displayName?.trim() ||
+          fbUser?.displayName ||
+          fbUser?.email?.split('@')[0] ||
+          'VD Player User',
+        email: (fbUser?.email || '').toLowerCase(),
+        gmailVerified: Boolean(fbUser?.emailVerified),
+        createdAt: profileRef.current.createdAt || Date.now(),
+        lastSyncedAt: profileRef.current.lastSyncedAt || null,
         plan: profileRef.current.plan === 'pro' ? 'pro' : 'free',
         activeSubscriptionSku: profileRef.current.activeSubscriptionSku,
       };
 
-      const fbUser = firebaseAuth.currentUser;
+      try {
+        const res = await fetch('/api/auth/firebase-session', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'VDPlayer' },
+          body: JSON.stringify({ idToken, displayName }),
+        });
+        const isJson = res.headers.get('content-type')?.includes('application/json');
+        if (isJson) {
+          const data = await res.json();
+          if (!res.ok) {
+            return { ok: false, error: data.error || 'Could not establish verified session.' };
+          }
+          setAuthToken(data.token || null);
+          nextProfile = {
+            ...nextProfile,
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            gmailVerified: Boolean(data.user.gmailVerified),
+            createdAt: data.user.createdAt,
+            lastSyncedAt: data.user.lastSyncedAt,
+          };
+        }
+      } catch {
+        // Static hosting (e.g. GitHub Pages) has no /api server; continue with Firebase Auth + Firestore
+      }
+
       if (fbUser && fbUser.emailVerified) {
         try {
           const fsProfile = await upsertVerifiedUserProfileToFirestore({
@@ -2861,6 +2882,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         } catch (fsErr) {
           console.error('Failed to sync profile to Cloud Firestore:', fsErr);
         }
+      } else if (!nextProfile.email) {
+        return { ok: false, error: 'Could not establish verified session.' };
       }
 
       setProfile(nextProfile);
@@ -3154,23 +3177,40 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       setAuthBusy(true);
       try {
+        let updatedViaFirebase = false;
         if (firebaseAuth.currentUser) {
           await updateFirebaseDisplayName(cleanName);
           await updateFirestoreProfileName(firebaseAuth.currentUser.uid, cleanName);
+          updatedViaFirebase = true;
         }
-        const res = await fetch('/api/account/profile', {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: buildAuthHeaders(),
-          body: JSON.stringify({ name: cleanName }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          return { ok: false, error: data.error || 'Could not update display name.' };
+        let resolvedName = cleanName;
+        try {
+          const res = await fetch('/api/account/profile', {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: buildAuthHeaders(),
+            body: JSON.stringify({ name: cleanName }),
+          });
+          const isJson = res.headers.get('content-type')?.includes('application/json');
+          if (isJson) {
+            const data = await res.json();
+            if (!res.ok && !updatedViaFirebase) {
+              return { ok: false, error: data.error || 'Could not update display name.' };
+            }
+            if (res.ok && data.user?.name) {
+              resolvedName = data.user.name;
+            }
+          } else if (!updatedViaFirebase) {
+            return { ok: false, error: 'Could not update display name.' };
+          }
+        } catch {
+          if (!updatedViaFirebase) {
+            return { ok: false, error: 'Could not update display name.' };
+          }
         }
         const nextProfile: UserProfile = {
           ...profileRef.current,
-          name: data.user?.name || cleanName,
+          name: resolvedName,
         };
         setProfile(nextProfile);
         await dbService.saveUserProfile(nextProfile);
@@ -3257,33 +3297,49 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setAuthBusy(true);
     try {
       const favoriteIds = videos.filter((v) => v.isFavorite).map((v) => v.id);
-      const res = await fetch('/api/account/sync', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: buildAuthHeaders(),
-        body: JSON.stringify({
-          playlists,
-          favoriteIds,
-          history,
-          bookmarks,
-          streamHistory,
-          preferences,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || 'Sync failed', 'error');
+      let syncedAt = Date.now();
+      let backendSynced = false;
+      try {
+        const res = await fetch('/api/account/sync', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: buildAuthHeaders(),
+          body: JSON.stringify({
+            playlists,
+            favoriteIds,
+            history,
+            bookmarks,
+            streamHistory,
+            preferences,
+          }),
+        });
+        const isJson = res.headers.get('content-type')?.includes('application/json');
+        if (isJson) {
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'Sync failed', 'error');
+            return;
+          }
+          syncedAt = data.syncedAt || syncedAt;
+          backendSynced = true;
+        }
+      } catch {
+        // Static hosting fallback below
+      }
+      if (firebaseAuth.currentUser?.emailVerified) {
+        await updateFirestoreLastSynced(firebaseAuth.currentUser.uid).catch(() => {});
+        backendSynced = true;
+      }
+      if (!backendSynced) {
+        showToast('Cloud sync endpoint unavailable on static hosting', 'error');
         return;
       }
       const nextProfile: UserProfile = {
         ...profile,
-        lastSyncedAt: data.syncedAt,
+        lastSyncedAt: syncedAt,
       };
       setProfile(nextProfile);
       await dbService.saveUserProfile(nextProfile);
-      if (firebaseAuth.currentUser?.emailVerified) {
-        updateFirestoreLastSynced(firebaseAuth.currentUser.uid).catch(() => {});
-      }
       showToast('Playlists, favorites, bookmarks & preferences synced', 'success');
     } catch {
       showToast('Network error syncing account data', 'error');
@@ -3299,6 +3355,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         credentials: 'include',
         headers: buildAuthHeaders(),
       });
+      const isJson = res.headers.get('content-type')?.includes('application/json');
+      if (!isJson) {
+        showToast('No cloud backup endpoint available on static hosting', 'info');
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || 'Could not load synced data', 'error');
@@ -3387,21 +3448,34 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAuthBusy(true);
       try {
         let idToken: string | undefined;
+        let deletedViaFirebase = false;
         if (firebaseAuth.currentUser) {
           const delRes = await deleteFirebaseAccountWithPassword(password, async (uid) => {
             await deleteFirestoreUserProfile(uid);
           });
           idToken = delRes.idToken;
+          deletedViaFirebase = true;
         }
-        const res = await fetch('/api/account', {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: buildAuthHeaders(),
-          body: JSON.stringify({ password, idToken }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          return { ok: false, error: data.error || 'Failed to delete account.' };
+        try {
+          const res = await fetch('/api/account', {
+            method: 'DELETE',
+            credentials: 'include',
+            headers: buildAuthHeaders(),
+            body: JSON.stringify({ password, idToken }),
+          });
+          const isJson = res.headers.get('content-type')?.includes('application/json');
+          if (isJson) {
+            const data = await res.json();
+            if (!res.ok && !deletedViaFirebase) {
+              return { ok: false, error: data.error || 'Failed to delete account.' };
+            }
+          } else if (!deletedViaFirebase) {
+            return { ok: false, error: 'Failed to delete account.' };
+          }
+        } catch {
+          if (!deletedViaFirebase) {
+            return { ok: false, error: 'Failed to delete account.' };
+          }
         }
         setAuthToken(null);
         await clearGoogleSession();

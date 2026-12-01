@@ -107,7 +107,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const renderSidebarNavContent = (onSelect: (r: AppRoute) => void) => (
     <>
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-2.5 py-2 flex flex-col justify-evenly gap-0.5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = route === item.id;
@@ -115,90 +115,94 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               key={item.id}
               onClick={() => onSelect(item.id)}
-              className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`w-full flex-1 min-h-[28px] max-h-[40px] px-3 py-1 rounded-xl flex items-center justify-between text-[13px] font-medium transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[#22C55E] text-white'
                   : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </span>
               {item.id === 'trash' && trash.length > 0 && (
-                <span className="font-mono-nums text-xs opacity-80">{trash.length}</span>
+                <span className="font-mono-nums text-[11px] opacity-85">{trash.length}</span>
               )}
             </button>
           );
         })}
       </nav>
 
-      <div className="p-3 border-t border-black/6 dark:border-white/6 space-y-1">
-        <button
-          onClick={() => onSelect('account')}
-          className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
-            route === 'account'
-              ? 'bg-[#22C55E] text-white'
-              : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
-          }`}
-        >
-          <span className="flex items-center gap-3 min-w-0">
+      <div className="shrink-0 px-2.5 py-2 border-t border-black/6 dark:border-white/6 space-y-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            onClick={() => onSelect('account')}
+            title={profile.signedIn ? profile.name : 'Sign In / Account'}
+            className={`h-9 px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap min-w-0 ${
+              route === 'account'
+                ? 'bg-[#22C55E] text-white'
+                : 'bg-black/[0.03] dark:bg-white/[0.04] text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/8 dark:hover:bg-white/10 hover:text-[#191A23] dark:hover:text-white'
+            }`}
+          >
             {profile.signedIn ? (
-              <User className="w-4 h-4 shrink-0" />
+              <User className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <LogIn className="w-4 h-4 shrink-0" />
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span className="truncate">{profile.signedIn ? profile.name : 'Sign In / Account'}</span>
-          </span>
-        </button>
-        <button
-          onClick={() => onSelect('premium')}
-          className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center justify-between gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
-            route === 'premium'
-              ? 'bg-[#22C55E] text-white'
-              : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
-          }`}
-        >
-          <span className="flex items-center gap-3 min-w-0">
-            <Crown className="w-4 h-4 shrink-0" />
-            <span className="truncate">Premium &amp; Pro</span>
-          </span>
-          {profile.plan === 'pro' && (
-            <span className="text-[10px] font-semibold uppercase tracking-wide opacity-90">
-              PRO
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => onSelect('settings')}
-          className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
-            route === 'settings'
-              ? 'bg-[#22C55E] text-white'
-              : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <Settings className="w-4 h-4 shrink-0" />
-          <span>Settings</span>
-        </button>
-        <button
-          onClick={() => onSelect('help')}
-          className={`w-full min-h-[44px] lg:min-h-[42px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm font-medium transition-colors whitespace-nowrap ${
-            route === 'help'
-              ? 'bg-[#22C55E] text-white'
-              : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
-          }`}
-        >
-          <HelpCircle className="w-4 h-4 shrink-0" />
-          <span>Help &amp; Support</span>
-        </button>
+            <span className="truncate">{profile.signedIn ? profile.name : 'Account'}</span>
+          </button>
 
-        <div className="pt-3 px-2">
-          <div className="flex items-center justify-between text-xs text-[#6E7080] dark:text-[#A8AAB8]">
+          <button
+            onClick={() => onSelect('premium')}
+            className={`h-9 px-2.5 rounded-xl flex items-center justify-between gap-1.5 text-xs font-medium transition-colors whitespace-nowrap min-w-0 ${
+              route === 'premium'
+                ? 'bg-[#22C55E] text-white'
+                : 'bg-black/[0.03] dark:bg-white/[0.04] text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/8 dark:hover:bg-white/10 hover:text-[#191A23] dark:hover:text-white'
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Crown className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Premium</span>
+            </span>
+            {profile.plan === 'pro' && (
+              <span className="text-[9px] font-bold uppercase tracking-wide opacity-90 shrink-0">
+                PRO
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => onSelect('settings')}
+            className={`h-9 px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap min-w-0 ${
+              route === 'settings'
+                ? 'bg-[#22C55E] text-white'
+                : 'bg-black/[0.03] dark:bg-white/[0.04] text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/8 dark:hover:bg-white/10 hover:text-[#191A23] dark:hover:text-white'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Settings</span>
+          </button>
+
+          <button
+            onClick={() => onSelect('help')}
+            className={`h-9 px-2.5 rounded-xl flex items-center gap-2 text-xs font-medium transition-colors whitespace-nowrap min-w-0 ${
+              route === 'help'
+                ? 'bg-[#22C55E] text-white'
+                : 'bg-black/[0.03] dark:bg-white/[0.04] text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/8 dark:hover:bg-white/10 hover:text-[#191A23] dark:hover:text-white'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Help</span>
+          </button>
+        </div>
+
+        <div className="px-1">
+          <div className="flex items-center justify-between text-[11px] text-[#6E7080] dark:text-[#A8AAB8]">
             <span>Library Size</span>
             <span className="font-mono-nums">{formatBytes(totalLibraryBytes)}</span>
           </div>
           {storageEstimate.quotaBytes > 0 && (
-            <div className="mt-1.5 h-1.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
+            <div className="mt-1 h-1 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
               <div
                 className="h-full bg-[#22C55E]"
                 style={{
@@ -218,8 +222,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-dvh bg-[#F7F7FC] dark:bg-[#141416] text-[#191A23] dark:text-white flex">
       {/* Desktop Full Sidebar (lg+) */}
-      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh">
-        <div className="h-16 px-5 flex items-center border-b border-black/6 dark:border-white/6">
+      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh overflow-hidden">
+        <div className="h-14 px-5 flex items-center border-b border-black/6 dark:border-white/6 shrink-0">
           <button
             onClick={() => setRoute('home')}
             className="text-left focus-visible:outline-none"
@@ -234,19 +238,19 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Tablet Compact Icon Rail (md to <lg) */}
       <aside
         aria-label="Tablet navigation rail"
-        className="hidden md:flex lg:hidden flex-col w-[72px] shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh items-center py-2.5"
+        className="hidden md:flex lg:hidden flex-col w-[72px] shrink-0 border-r border-black/8 dark:border-white/8 bg-white dark:bg-[#1E1E22] sticky top-0 h-dvh items-center py-2 overflow-hidden"
       >
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Open full navigation menu"
           title="Menu"
-          className="w-11 h-11 rounded-xl flex items-center justify-center text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 mb-2"
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 mb-1 shrink-0"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <nav className="flex-1 w-full overflow-y-auto no-scrollbar flex flex-col items-center gap-1 px-2 py-1">
+        <nav className="flex-1 min-h-0 w-full overflow-y-auto no-scrollbar flex flex-col items-center justify-evenly gap-0.5 px-2 py-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = route === item.id;
@@ -256,7 +260,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={() => setRoute(item.id)}
                 title={item.label}
                 aria-label={item.label}
-                className={`relative w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                className={`relative w-10 flex-1 min-h-[26px] max-h-10 rounded-xl flex items-center justify-center transition-colors ${
                   active
                     ? 'bg-[#22C55E] text-white'
                     : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#191A23] dark:hover:text-white'
@@ -271,12 +275,12 @@ export const AppShell: React.FC<AppShellProps> = ({
           })}
         </nav>
 
-        <div className="w-full border-t border-black/6 dark:border-white/6 pt-2 flex flex-col items-center gap-1 px-2">
+        <div className="shrink-0 w-full border-t border-black/6 dark:border-white/6 pt-1.5 flex flex-col items-center gap-0.5 px-2">
           <button
             onClick={() => setRoute('premium')}
             title="Premium & Pro"
             aria-label="Premium & Pro"
-            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
+            className={`w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${
               route === 'premium'
                 ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
@@ -288,7 +292,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             onClick={() => setRoute('settings')}
             title="Settings"
             aria-label="Settings"
-            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
+            className={`w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${
               route === 'settings'
                 ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
@@ -300,7 +304,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             onClick={() => setRoute('help')}
             title="Help & Support"
             aria-label="Help & Support"
-            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
+            className={`w-10 h-9 rounded-xl flex items-center justify-center transition-colors ${
               route === 'help'
                 ? 'bg-[#22C55E] text-white'
                 : 'text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5'
@@ -323,19 +327,19 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="fixed inset-0 bg-black/55 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-10 w-[min(82vw,18rem)] max-w-full h-dvh bg-white dark:bg-[#1E1E22] border-r border-black/10 dark:border-white/10 flex flex-col shadow-2xl">
-            <div className="h-14 px-4 flex items-center justify-between border-b border-black/6 dark:border-white/6 shrink-0">
+          <aside className="relative z-10 w-[min(82vw,18.5rem)] max-w-full h-dvh bg-white dark:bg-[#1E1E22] border-r border-black/10 dark:border-white/10 flex flex-col shadow-2xl overflow-hidden">
+            <div className="h-12 px-4 flex items-center justify-between border-b border-black/6 dark:border-white/6 shrink-0">
               <button
                 onClick={() => navigateAndClose('home')}
                 className="text-left focus-visible:outline-none"
               >
-                <BrandLogo size={30} />
+                <BrandLogo size={28} />
               </button>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close navigation menu"
-                className="min-h-[44px] min-w-[44px] -mr-1.5 rounded-xl flex items-center justify-center text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5"
+                className="min-h-[40px] min-w-[40px] -mr-1.5 rounded-xl flex items-center justify-center text-[#6E7080] dark:text-[#A8AAB8] hover:bg-black/5 dark:hover:bg-white/5"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -1065,6 +1065,15 @@ async function startServer() {
   });
 
   if (!isProd) {
+    app.use((req, res, next) => {
+      if (req.method === 'GET' && req.path === '/') {
+        const queryIdx = req.originalUrl.indexOf('?');
+        const query = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
+        res.redirect(302, `/VDPlayer/${query}`);
+        return;
+      }
+      next();
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -1073,6 +1082,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    app.use('/VDPlayer', express.static(distPath));
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

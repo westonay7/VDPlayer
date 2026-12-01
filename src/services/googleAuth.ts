@@ -101,8 +101,9 @@ export function formatFirebaseAuthError(err: unknown): string {
 
 function buildVerificationActionCodeSettings(): ActionCodeSettings | undefined {
   if (typeof window === 'undefined' || !window.location?.origin) return undefined;
+  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
   return {
-    url: `${window.location.origin}/`,
+    url: `${window.location.origin}${basePath}`,
     handleCodeInApp: true,
   };
 }

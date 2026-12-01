@@ -19,6 +19,9 @@ import {
 import { usePlayer } from '../context/PlayerContext';
 import { BrandLogo } from './BrandLogo';
 import { AuthAccountView } from './AuthAccountView';
+import welcomeCinemaHeroImg from '../assets/images/welcome_cinema_hero_1795891224208.jpg';
+import onboardingPrivacyVaultImg from '../assets/images/onboarding_privacy_vault_1795891224954.jpg';
+import onboardingAudioStudioImg from '../assets/images/onboarding_audio_studio_1795891225049.jpg';
 
 const SLIDES = [
   {
@@ -28,7 +31,7 @@ const SLIDES = [
       'Organize clips automatically by folder with rich thumbnails.',
       'Inspect resolution, duration, file size, and playback history.',
     ],
-    image: '/src/assets/images/welcome_cinema_hero_1795891224208.jpg',
+    image: welcomeCinemaHeroImg,
     icon: FolderOpen,
   },
   {
@@ -38,7 +41,7 @@ const SLIDES = [
       '0.25x to 4.0x speed, A-B repeat, frame stepping, and video bookmarks.',
       'Intuitive touch gestures for seeking, brightness, and volume.',
     ],
-    image: '/src/assets/images/welcome_cinema_hero_1795891224208.jpg',
+    image: welcomeCinemaHeroImg,
     icon: Sparkles,
   },
   {
@@ -48,7 +51,7 @@ const SLIDES = [
       'Salted PBKDF2 PIN protection and optional biometric passkey unlock.',
       'Private videos stay encrypted at rest and never appear in public lists.',
     ],
-    image: '/src/assets/images/onboarding_privacy_vault_1795891224954.jpg',
+    image: onboardingPrivacyVaultImg,
     icon: Shield,
   },
   {
@@ -58,7 +61,7 @@ const SLIDES = [
       'Shape sound in real time with a 5-band Web Audio Equalizer & 10 presets.',
       'Picture-in-Picture, draggable Floating Player, Dark & Light themes.',
     ],
-    image: '/src/assets/images/onboarding_audio_studio_1795891225049.jpg',
+    image: onboardingAudioStudioImg,
     icon: Sliders,
   },
 ];
@@ -251,7 +254,7 @@ export const OnboardingFlow: React.FC = () => {
           <div className="md:col-span-6">
             <div className="relative h-48 sm:h-72 md:h-full min-h-[200px] sm:min-h-[300px] rounded-2xl overflow-hidden bg-[#1B1D26] border border-black/10 dark:border-white/10">
               <img
-                src="/src/assets/images/welcome_cinema_hero_1795891224208.jpg"
+                src={welcomeCinemaHeroImg}
                 alt="VD Player minimalist architectural screening studio"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover"

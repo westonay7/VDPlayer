@@ -6,12 +6,31 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/VDPlayer/',
     plugins: [
       react(),
       tailwindcss(),
+      // Eliminates dashjs's legacy webpack globalThis fallback `new Function("return this")()`
+      // so production bundles contain zero eval/new Function calls under strict CSP.
+      {
+        name: 'strip-dashjs-eval-shim',
+        transform(code: string, id: string) {
+          if (!id.includes('dashjs')) {
+            return null;
+          }
+          if (!code.includes('new Function')) {
+            return null;
+          }
+          const cleaned = code.replace(
+            /new Function\((['"])return this\1\)\(\)/g,
+            '(typeof globalThis!=="undefined"?globalThis:self)'
+          );
+          return cleaned !== code ? {code: cleaned, map: null} : null;
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds, and creates 404.html SPA fallback for GitHub Pages. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -24,6 +43,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const indexHtml = path.join(distDir, 'index.html');
+          const notFoundHtml = path.join(distDir, '404.html');
+          if (fs.existsSync(indexHtml)) {
+            fs.copyFileSync(indexHtml, notFoundHtml);
           }
         },
       },

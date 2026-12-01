@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import * as dashjs from 'dashjs';
+import type * as DashJsNamespace from 'dashjs';
 import {
   ArrowLeft,
   AudioLines,
@@ -112,7 +112,7 @@ export const VideoPlayerOverlay: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<Hls | null>(null);
-  const dashRef = useRef<dashjs.MediaPlayerClass | null>(null);
+  const dashRef = useRef<DashJsNamespace.MediaPlayerClass | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const pendingStartPosRef = useRef<number>(0);
   const lastSavedPosRef = useRef<{ videoId: string; time: number }>({ videoId: '', time: -1 });
@@ -536,6 +536,7 @@ export const VideoPlayerOverlay: React.FC = () => {
       }
     };
 
+    let effectDisposed = false;
     if (isHls && Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: true,
@@ -611,73 +612,89 @@ export const VideoPlayerOverlay: React.FC = () => {
         setPlayerError(`HLS stream error: ${data.details}`);
         setIsBuffering(false);
       });
-    } else if (isDash && dashjs.supportsMediaSource()) {
-      const dash = dashjs.MediaPlayer().create();
-      dashRef.current = dash;
-      dash.updateSettings({
-        streaming: {
-          retryAttempts: { MPD: 3, MediaSegment: 4, InitializationSegment: 3 },
-          retryIntervals: { MPD: 1000, MediaSegment: 1000, InitializationSegment: 1000 },
-        },
-      } as unknown as dashjs.MediaPlayerSettingClass);
+    } else if (isDash) {
+      void import('dashjs')
+        .then((dashjs) => {
+          if (effectDisposed) return;
+          if (!dashjs.supportsMediaSource()) {
+            videoEl.src = src;
+            videoEl.load();
+            startPlayback();
+            return;
+          }
+          const dash = dashjs.MediaPlayer().create();
+          dashRef.current = dash;
+          dash.updateSettings({
+            streaming: {
+              retryAttempts: { MPD: 3, MediaSegment: 4, InitializationSegment: 3 },
+              retryIntervals: { MPD: 1000, MediaSegment: 1000, InitializationSegment: 1000 },
+            },
+          } as unknown as DashJsNamespace.MediaPlayerSettingClass);
 
-      dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
-        const reps = dash.getRepresentationsByType('video') || [];
-        if (reps.length > 0) {
-          setStreamLevels(
-            reps.map((r, idx) => ({
-              index: idx,
-              label: r.height ? `${r.height}p` : `${Math.round((r.bitrateInKbit || 0))}k`,
-            }))
-          );
-        }
-        const dashAudio = dash.getTracksFor('audio') || [];
-        if (dashAudio.length > 0) {
-          setAudioTracks(
-            dashAudio.map((tr, idx) => ({
-              index: idx,
-              label: tr.labels?.[0]?.text || tr.lang?.toUpperCase() || `Audio ${idx + 1}`,
-              language: tr.lang || 'und',
-              source: 'dash',
-            }))
-          );
-        }
-        const dashText = dash.getTracksFor('text') || [];
-        if (dashText.length > 0) {
-          setEmbeddedSubTracks(
-            dashText.map((tr, idx) => ({
-              index: idx,
-              label: tr.labels?.[0]?.text || tr.lang?.toUpperCase() || `Track ${idx + 1}`,
-              language: tr.lang || 'und',
-              source: 'dash',
-            }))
-          );
-        }
-        setNetworkNotice(null);
-        startPlayback();
-      });
+          dash.on(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
+            const reps = dash.getRepresentationsByType('video') || [];
+            if (reps.length > 0) {
+              setStreamLevels(
+                reps.map((r, idx) => ({
+                  index: idx,
+                  label: r.height ? `${r.height}p` : `${Math.round((r.bitrateInKbit || 0))}k`,
+                }))
+              );
+            }
+            const dashAudio = dash.getTracksFor('audio') || [];
+            if (dashAudio.length > 0) {
+              setAudioTracks(
+                dashAudio.map((tr, idx) => ({
+                  index: idx,
+                  label: tr.labels?.[0]?.text || tr.lang?.toUpperCase() || `Audio ${idx + 1}`,
+                  language: tr.lang || 'und',
+                  source: 'dash',
+                }))
+              );
+            }
+            const dashText = dash.getTracksFor('text') || [];
+            if (dashText.length > 0) {
+              setEmbeddedSubTracks(
+                dashText.map((tr, idx) => ({
+                  index: idx,
+                  label: tr.labels?.[0]?.text || tr.lang?.toUpperCase() || `Track ${idx + 1}`,
+                  language: tr.lang || 'und',
+                  source: 'dash',
+                }))
+              );
+            }
+            setNetworkNotice(null);
+            startPlayback();
+          });
 
-      dash.on(dashjs.MediaPlayer.events.PLAYBACK_STALLED, () => {
-        lastKnownStreamTimeRef.current = videoEl.currentTime || lastKnownStreamTimeRef.current;
-        if (!navigator.onLine) {
-          setNetworkNotice('Network offline — waiting to resume MPEG-DASH stream');
-        }
-      });
+          dash.on(dashjs.MediaPlayer.events.PLAYBACK_STALLED, () => {
+            lastKnownStreamTimeRef.current = videoEl.currentTime || lastKnownStreamTimeRef.current;
+            if (!navigator.onLine) {
+              setNetworkNotice('Network offline — waiting to resume MPEG-DASH stream');
+            }
+          });
 
-      dash.on(dashjs.MediaPlayer.events.ERROR, (ev: { error?: { message?: string } }) => {
-        lastKnownStreamTimeRef.current = videoEl.currentTime || lastKnownStreamTimeRef.current;
-        if (!navigator.onLine) {
-          setNetworkNotice('Connection interrupted — waiting to reconnect MPEG-DASH stream');
-          setIsBuffering(false);
-          return;
-        }
-        setPlayerError(
-          `MPEG-DASH stream error: ${ev?.error?.message || 'Unable to load manifest or segments'}`
-        );
-        setIsBuffering(false);
-      });
+          dash.on(dashjs.MediaPlayer.events.ERROR, (ev: { error?: { message?: string } }) => {
+            lastKnownStreamTimeRef.current = videoEl.currentTime || lastKnownStreamTimeRef.current;
+            if (!navigator.onLine) {
+              setNetworkNotice('Connection interrupted — waiting to reconnect MPEG-DASH stream');
+              setIsBuffering(false);
+              return;
+            }
+            setPlayerError(
+              `MPEG-DASH stream error: ${ev?.error?.message || 'Unable to load manifest or segments'}`
+            );
+            setIsBuffering(false);
+          });
 
-      dash.initialize(videoEl, src, true, pendingStartPosRef.current || 0);
+          dash.initialize(videoEl, src, true, pendingStartPosRef.current || 0);
+        })
+        .catch(() => {
+          if (!effectDisposed) {
+            setPlayerError('Unable to initialize MPEG-DASH playback engine.');
+            setIsBuffering(false);
+          }
+        });
     } else {
       videoEl.src = src;
       videoEl.load();
@@ -744,6 +761,7 @@ export const VideoPlayerOverlay: React.FC = () => {
     }
 
     return () => {
+      effectDisposed = true;
       destroyAdaptiveEngines();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2425,30 +2443,30 @@ export const VideoPlayerOverlay: React.FC = () => {
                       <button
                         onClick={() => {
                           if (hlsRef.current) hlsRef.current.currentLevel = -1;
-                          if (dashRef.current) {
-                            dashRef.current.updateSettings({
-                              streaming: { abr: { autoSwitchBitrate: { video: true } } },
-                            } as unknown as dashjs.MediaPlayerSettingClass);
-                          }
-                          setCurrentStreamLevel(-1);
-                        }}
-                        className={`px-2.5 py-1 rounded-lg ${
-                          currentStreamLevel === -1 ? 'bg-[#5145E5]' : 'bg-white/10'
-                        }`}
-                      >
-                        Auto
-                      </button>
-                      {streamLevels.map((lvl) => (
-                        <button
-                          key={lvl.index}
-                          onClick={() => {
-                            if (hlsRef.current) hlsRef.current.currentLevel = lvl.index;
                             if (dashRef.current) {
                               dashRef.current.updateSettings({
-                                streaming: { abr: { autoSwitchBitrate: { video: false } } },
-                              } as unknown as dashjs.MediaPlayerSettingClass);
-                              dashRef.current.setRepresentationForTypeByIndex('video', lvl.index);
+                                streaming: { abr: { autoSwitchBitrate: { video: true } } },
+                              } as unknown as DashJsNamespace.MediaPlayerSettingClass);
                             }
+                            setCurrentStreamLevel(-1);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg ${
+                            currentStreamLevel === -1 ? 'bg-[#5145E5]' : 'bg-white/10'
+                          }`}
+                        >
+                          Auto
+                        </button>
+                        {streamLevels.map((lvl) => (
+                          <button
+                            key={lvl.index}
+                            onClick={() => {
+                              if (hlsRef.current) hlsRef.current.currentLevel = lvl.index;
+                              if (dashRef.current) {
+                                dashRef.current.updateSettings({
+                                  streaming: { abr: { autoSwitchBitrate: { video: false } } },
+                                } as unknown as DashJsNamespace.MediaPlayerSettingClass);
+                                dashRef.current.setRepresentationForTypeByIndex('video', lvl.index);
+                              }
                             setCurrentStreamLevel(lvl.index);
                           }}
                           className={`px-2.5 py-1 rounded-lg font-mono-nums ${
