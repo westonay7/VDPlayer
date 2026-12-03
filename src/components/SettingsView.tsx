@@ -21,6 +21,7 @@ import {
 import { usePlayer } from '../context/PlayerContext';
 import { AppRoute, AspectRatioMode, ThemeMode } from '../types/vdplayer';
 import { formatBytes } from '../utils/formatters';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const ACCENT_SWATCHES = [
   { label: 'Electric Indigo', hex: '#5145E5' },
@@ -738,6 +739,7 @@ export const SettingsView: React.FC = () => {
                   <span className="sm:text-right">HTML5 Media + hls.js + dash.js + Google Cast + Web Audio</span>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-2">
+                  <PWAInstallButton />
                   <button
                     onClick={() => setShowLicenses((s) => !s)}
                     className="px-4 py-2 rounded-xl border border-black/10 dark:border-white/10 text-xs font-semibold"

@@ -21,6 +21,7 @@ import { PremiumView } from './components/PremiumView';
 import { VideoPlayerOverlay } from './components/VideoPlayerOverlay';
 import { VideoInfoModal } from './components/VideoInfoModal';
 import { CastDialog } from './components/CastDialog';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   AddToPlaylistModal,
   MoveToFolderModal,
@@ -241,6 +242,7 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <PlayerProvider>
+        <OfflineIndicator />
         <VDPlayerWorkspace />
       </PlayerProvider>
     </AppErrorBoundary>

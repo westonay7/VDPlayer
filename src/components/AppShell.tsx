@@ -29,6 +29,7 @@ import { usePlayer } from '../context/PlayerContext';
 import { AppRoute } from '../types/vdplayer';
 import { BrandLogo } from './BrandLogo';
 import { AdBannerSlot } from './AdBannerSlot';
+import { PWAInstallButton } from './PWAInstallButton';
 import { formatBytes } from '../utils/formatters';
 
 const NAV_ITEMS: Array<{ id: AppRoute; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -404,6 +405,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton compact />
+
             {activeSession && playerDisplayMode === 'floating' && (
               <button
                 onClick={() => setPlayerDisplayMode('fullscreen')}

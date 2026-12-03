@@ -1,0 +1,35 @@
+{
+  "id": "/VDPlayer/",
+  "name": "VDPlayer - Premium Video Player",
+  "short_name": "VDPlayer",
+  "description": "Premium Video Player with local media scanning, 5-band audio equalizer, encrypted Private Vault, HLS streaming, subtitle sync, Picture-in-Picture, and floating playback.",
+  "dir": "ltr",
+  "lang": "en",
+  "start_url": "/VDPlayer/",
+  "scope": "/VDPlayer/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#5145E5",
+  "background_color": "#ffffff",
+  "categories": ["entertainment", "music", "video"],
+  "icons": [
+    {
+      "src": "/VDPlayer/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/VDPlayer/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/VDPlayer/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
